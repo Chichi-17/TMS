@@ -1,4 +1,4 @@
-# Canopy Tree Planting Management System
+#  Tree Planting Management System
 
 An initial ASP.NET Core-hosted interface prototype for presenting the modules and workflows of a tree planting management system. The UI uses HTML, CSS, and JavaScript with representative sample data; it is not connected to MySQL and does not persist changes.
 
