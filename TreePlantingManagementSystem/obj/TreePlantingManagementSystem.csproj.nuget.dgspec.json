@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "C:\\Users\\acer\\Downloads\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj": {}
+    "C:\\Users\\Justin\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj": {}
   },
   "projects": {
-    "C:\\Users\\acer\\Downloads\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj": {
+    "C:\\Users\\Justin\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "C:\\Users\\acer\\Downloads\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
+        "projectUniqueName": "C:\\Users\\Justin\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
         "projectName": "TreePlantingManagementSystem",
-        "projectPath": "C:\\Users\\acer\\Downloads\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
-        "packagesPath": "C:\\Users\\acer\\.nuget\\packages\\",
-        "outputPath": "C:\\Users\\acer\\Downloads\\TMS\\TreePlantingManagementSystem\\obj\\",
+        "projectPath": "C:\\Users\\Justin\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
+        "packagesPath": "C:\\Users\\Justin\\.nuget\\packages\\",
+        "outputPath": "C:\\Users\\Justin\\TMS\\TreePlantingManagementSystem\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "C:\\Users\\acer\\AppData\\Roaming\\NuGet\\NuGet.Config",
+          "C:\\Users\\Justin\\AppData\\Roaming\\NuGet\\NuGet.Config",
           "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
         ],
         "originalTargetFrameworks": [

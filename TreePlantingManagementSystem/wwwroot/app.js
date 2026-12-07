@@ -6,7 +6,7 @@ const state = {
     { id: 4, plantedOn: "2025-03-22", year: 2025, locationId: 1, speciesId: 1, quantity: 420, alive: 390, dead: 30, replaced: 0, notes: "School grounds and nearby trail" }
   ],
   locations: [
-    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay A", municipality: "San Isidro", latitude: 14.5995, longitude: 120.9842 },
+    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay AV", municipality: "San Isidro", latitude: 14.5995, longitude: 120.9842 },
     { id: 2, siteName: "East Ridge Watershed", barangay: "Barangay B", municipality: "San Isidro", latitude: 15.1450, longitude: 120.5887 },
     { id: 3, siteName: "Community Greenbelt", barangay: "Barangay C", municipality: "Santa Elena", latitude: 13.6218, longitude: 123.1948 }
   ],
