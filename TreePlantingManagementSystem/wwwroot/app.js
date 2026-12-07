@@ -204,7 +204,7 @@ function renderSurvival() {
   $("#survivalRows").innerHTML = [...groups.values()].sort((a, b) => b.year - a.year).map(row => `<tr><td>${row.year}</td><td>${escapeHtml(row.location)}</td><td>${escapeHtml(row.species)}</td><td>${number(row.planted)}</td><td>${number(row.living)}</td><td>${number(row.dead)}</td><td>${number(row.replaced)}</td><td><span class="status-pill">${row.planted ? (row.living / row.planted * 100).toFixed(1) : "0.0"}%</span></td></tr>`).join("") || `<tr><td colspan="8" class="empty-cell">No survival records match these filters.</td></tr>`;
 }
 
-function renderReport() {
+function reportSummary() {
   const groups = new Map();
   for (const record of filteredRecords()) {
     const location = locationById(record.locationId);
@@ -216,7 +216,129 @@ function renderReport() {
     row.replaced += Number(record.replaced);
     groups.set(key, row);
   }
-  $("#reportRows").innerHTML = [...groups.values()].sort((a, b) => b.year - a.year).map(row => `<tr><td>${row.year}</td><td>${escapeHtml(row.location)}</td><td>${number(row.planted)}</td><td>${number(row.living)}</td><td>${number(row.dead)}</td><td>${number(row.replaced)}</td><td>${row.planted ? (row.living / row.planted * 100).toFixed(1) : "0.0"}%</td></tr>`).join("") || `<tr><td colspan="7" class="empty-cell">No data for these filters.</td></tr>`;
+  return [...groups.values()].sort((a, b) => b.year - a.year);
+}
+
+function renderReport() {
+  const rows = reportSummary();
+  $("#reportRows").innerHTML = rows.map(row => `<tr><td>${row.year}</td><td>${escapeHtml(row.location)}</td><td>${number(row.planted)}</td><td>${number(row.living)}</td><td>${number(row.dead)}</td><td>${number(row.replaced)}</td><td>${row.planted ? (row.living / row.planted * 100).toFixed(1) : "0.0"}%</td></tr>`).join("") || `<tr><td colspan="7" class="empty-cell">No data for these filters.</td></tr>`;
+}
+
+function downloadFile(blob, filename) {
+  const url = URL.createObjectURL(blob);
+  const link = document.createElement("a");
+  link.href = url;
+  link.download = filename;
+  document.body.appendChild(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 1000);
+}
+
+function exportReportCsv() {
+  const rows = reportSummary();
+  const headers = ["Year", "Location", "Planted", "Living", "Dead", "Replaced", "Survival rate"];
+  const csvCell = value => {
+    let text = String(value ?? "");
+    if (/^[=+\-@\t\r]/.test(text)) text = `'${text}`;
+    return `"${text.replace(/"/g, '""')}"`;
+  };
+  const csv = [headers, ...rows.map(row => [
+    row.year, row.location, row.planted, row.living, row.dead, row.replaced,
+    `${row.planted ? (row.living / row.planted * 100).toFixed(1) : "0.0"}%`
+  ])].map(row => row.map(csvCell).join(",")).join("\r\n");
+  const blob = new Blob(["\uFEFF", csv], { type: "text/csv;charset=utf-8" });
+  downloadFile(blob, `tree-monitoring-report-${new Date().toISOString().slice(0, 10)}.csv`);
+  showToast("Filtered summary downloaded as a CSV file for Excel.");
+}
+
+function reportPdf(rows) {
+  const escapePdfText = value => String(value ?? "")
+    .replace(/[^\x20-\x7E]/g, "?")
+    .replace(/\\/g, "\\\\")
+    .replace(/\(/g, "\\(")
+    .replace(/\)/g, "\\)");
+  const text = (value, x, y, size, bold = false) => `BT /F${bold ? 2 : 1} ${size} Tf 1 0 0 1 ${x} ${y} Tm (${escapePdfText(value)}) Tj ET`;
+  const line = (x1, y1, x2, y2) => `${x1} ${y1} m ${x2} ${y2} l S`;
+  const edges = [40, 88, 300, 372, 438, 498, 566, 752];
+  const header = ["Year", "Location", "Planted", "Living", "Dead", "Replaced", "Survival rate"];
+  const printableRows = rows.length ? rows : [{ year: "", location: "No records match these filters.", planted: "", living: "", dead: "", replaced: "", rate: "" }];
+  const pageRows = [];
+  let page = [];
+  let top = 510;
+  const headerHeight = 25;
+  const rowHeight = 22;
+  const drawTableHeader = () => {
+    page.push("0.91 0.96 0.91 rg");
+    page.push(`${edges[0]} ${top - headerHeight} ${edges[edges.length - 1] - edges[0]} ${headerHeight} re f`);
+    page.push("0.65 0.72 0.66 RG 0.6 w");
+    page.push(line(edges[0], top, edges[edges.length - 1], top));
+    page.push(line(edges[0], top - headerHeight, edges[edges.length - 1], top - headerHeight));
+    header.forEach((label, index) => page.push(text(label, edges[index] + 5, top - 16, 8, true)));
+    top -= headerHeight;
+  };
+  const startPage = () => {
+    page = [
+      text("Tree Monitoring System - Planting and Survival Report", 40, 568, 16, true),
+      text(`Generated ${new Date().toLocaleDateString()}`, 40, 549, 9),
+      text(`Filters: ${$("#filterYear").selectedOptions[0]?.textContent || "All years"} | ${$("#filterLocation").selectedOptions[0]?.textContent || "All locations"}`, 40, 534, 9),
+      "0.65 0.72 0.66 RG 0.6 w"
+    ];
+    top = 510;
+    drawTableHeader();
+  };
+  startPage();
+  for (const row of printableRows) {
+    if (top - rowHeight < 48) {
+      pageRows.push(page);
+      startPage();
+    }
+    const values = [
+      row.year,
+      row.location,
+      row.planted === "" ? "" : number(row.planted),
+      row.living === "" ? "" : number(row.living),
+      row.dead === "" ? "" : number(row.dead),
+      row.replaced === "" ? "" : number(row.replaced),
+      row.planted ? `${(row.living / row.planted * 100).toFixed(1)}%` : row.rate || ""
+    ];
+    values.forEach((value, index) => page.push(text(value, edges[index] + 5, top - 15, 8)));
+    top -= rowHeight;
+    page.push(line(edges[0], top, edges[edges.length - 1], top));
+  }
+  pageRows.push(page);
+
+  const objects = [
+    "<< /Type /Catalog /Pages 2 0 R >>",
+    `<< /Type /Pages /Kids [${pageRows.map((_, index) => `${5 + index * 2} 0 R`).join(" ")}] /Count ${pageRows.length} >>`,
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>",
+    "<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica-Bold >>"
+  ];
+  pageRows.forEach((commands, index) => {
+    const pageNumber = index + 1;
+    const pageObject = 5 + index * 2;
+    commands.push(text(`Page ${pageNumber} of ${pageRows.length}`, 680, 25, 8));
+    const stream = commands.join("\n");
+    objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 792 612] /Resources << /Font << /F1 3 0 R /F2 4 0 R >> >> /Contents ${pageObject + 1} 0 R >>`);
+    objects.push(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`);
+  });
+  let pdf = "%PDF-1.4\n";
+  const offsets = [0];
+  objects.forEach((object, index) => {
+    offsets.push(pdf.length);
+    pdf += `${index + 1} 0 obj\n${object}\nendobj\n`;
+  });
+  const xrefOffset = pdf.length;
+  pdf += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n`;
+  offsets.slice(1).forEach(offset => { pdf += `${String(offset).padStart(10, "0")} 00000 n \n`; });
+  pdf += `trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${xrefOffset}\n%%EOF`;
+  return new Blob([pdf], { type: "application/pdf" });
+}
+
+function exportReportPdf() {
+  const blob = reportPdf(reportSummary());
+  downloadFile(blob, `tree-monitoring-report-${new Date().toISOString().slice(0, 10)}.pdf`);
+  showToast("Filtered summary downloaded as a PDF.");
 }
 
 function renderAll() {
@@ -373,7 +495,8 @@ function bindEvents() {
       renderSchedule();
       showToast("Inspection marked completed in this prototype.");
     }
-    if (data.export) showToast(`${data.export} export is a presentation placeholder in this draft.`);
+    if (data.export === "PDF") exportReportPdf();
+    if (data.export === "CSV") exportReportCsv();
   });
 }
 

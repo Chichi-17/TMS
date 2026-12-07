@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#14532d">
-  <title>Canopy | Tree Planting Management</title>
+  <title>Tree Monitoring System</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=2">
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -33,7 +33,7 @@
 
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#dashboard" aria-label="Canopy dashboard"><span class="brand-mark"><svg><use href="#i-leaf"/></svg></span><span class="brand-copy"><strong>canopy</strong><small>field operations</small></span></a>
+      <a class="brand" href="#dashboard" aria-label="Tree Monitoring System dashboard"><span class="brand-mark"><svg><use href="#i-leaf"/></svg></span><span class="brand-copy"><strong>Tree Monitoring System</strong></span></a>
       <div class="nav-caption">WORKSPACE</div>
       <nav class="main-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="dashboard"><svg><use href="#i-grid"/></svg><span>Dashboard</span></button>
@@ -60,7 +60,7 @@
 
       <section class="page active" id="page-dashboard">
         <div class="page-heading"><div><p class="eyebrow">TREE PROGRAM / OVERVIEW</p><h1>Good morning, <em>Administrator.</em></h1><p class="page-intro">A clear view of your planting work and what is thriving.</p></div><button class="button button-primary" data-action="new-record"><svg><use href="#i-plus"/></svg> Add planting</button></div>
-        <div class="filter-strip"><span class="filter-label">Showing</span><label class="select-wrap"><span class="sr-only">Planting year filter</span><select id="filterYear"><option value="">All years</option></select></label><label class="select-wrap"><span class="sr-only">Location filter</span><select id="filterLocation"><option value="">All locations</option></select></label><span class="filter-updated">Sample program data</span></div>
+        <div class="filter-strip"><span class="filter-label">Showing</span><label class="select-wrap"><span class="sr-only">Planting year filter</span><select id="filterYear"><option value="">All years</option></select></label><label class="select-wrap"><span class="sr-only">Location filter</span><select id="filterLocation"><option value="">All locations</option></select></label><span class="filter-updated">Demo data · edits reset on refresh</span></div>
         <div class="kpi-grid">
           <article class="kpi-card kpi-primary"><div class="kpi-top"><span>Total planted trees</span><span class="kpi-icon"><svg><use href="#i-leaf"/></svg></span></div><strong id="totalPlanted">—</strong><div class="kpi-foot"><span class="kpi-marker"></span> Across active planting records</div></article>
           <article class="kpi-card"><div class="kpi-top"><span>Living trees</span><span class="kpi-icon icon-light"><svg><use href="#i-sprout"/></svg></span></div><strong id="totalLiving">—</strong><div class="kpi-foot"><span class="status-dot"></span> Alive and replaced trees</div></article>
@@ -85,7 +85,7 @@
 
       <section class="page" id="page-survival"><div class="page-heading"><div><p class="eyebrow">TREE SURVIVAL &amp; MONITORING / YEARLY REVIEW</p><h1>Survival records</h1><p class="page-intro">Survival rate uses living tree count divided by original planting quantity.</p></div></div><article class="panel table-panel"><div class="panel-heading"><div><h2>Survival by year and location</h2><p>Filter from the dashboard to focus this summary.</p></div><button class="text-button" data-nav="dashboard">Dashboard filters <span>→</span></button></div><div class="table-scroll"><table><thead><tr><th>Year</th><th>Location</th><th>Species</th><th>Planted</th><th>Living</th><th>Dead</th><th>Replaced</th><th>Survival rate</th></tr></thead><tbody id="survivalRows"></tbody></table></div></article></section>
 
-      <section class="page" id="page-reports"><div class="page-heading"><div><p class="eyebrow">TREE PROGRAM / REPORTING</p><h1>Reports</h1><p class="page-intro">Preview a filtered planting and survival summary.</p></div></div><article class="report-band"><div class="report-badge"><svg><use href="#i-chart"/></svg></div><div class="report-copy"><p class="eyebrow">SUMMARY REPORT</p><h2>Planting &amp; survival report</h2><p>Includes planted, living, dead, replaced, and survival rate for the selected filters.</p></div><div class="report-actions"><button class="button button-outline" data-export="PDF"><svg><use href="#i-download"/></svg> PDF</button><button class="button button-primary" data-export="Excel"><svg><use href="#i-download"/></svg> Excel</button></div></article><article class="panel report-preview"><div class="panel-heading"><div><h2>Filtered summary</h2><p>Based on your Dashboard year and location filters</p></div><button class="text-button" data-export="CSV">Download CSV <span>↓</span></button></div><div class="table-scroll"><table><thead><tr><th>Year</th><th>Location</th><th>Planted</th><th>Living</th><th>Dead</th><th>Replaced</th><th>Survival rate</th></tr></thead><tbody id="reportRows"></tbody></table></div></article></section>
+      <section class="page" id="page-reports"><div class="page-heading"><div><p class="eyebrow">TREE PROGRAM / REPORTING</p><h1>Reports</h1><p class="page-intro">Preview a filtered planting and survival summary.</p></div></div><article class="report-band"><div class="report-badge"><svg><use href="#i-chart"/></svg></div><div class="report-copy"><p class="eyebrow">SUMMARY REPORT</p><h2>Planting &amp; survival report</h2><p>Includes planted, living, dead, replaced, and survival rate for the selected filters.</p></div><div class="report-actions"><button class="button button-outline" data-export="PDF"><svg><use href="#i-download"/></svg> Save as PDF</button><button class="button button-primary" data-export="CSV"><svg><use href="#i-download"/></svg> Download CSV for Excel</button></div></article><article class="panel report-preview"><div class="panel-heading"><div><h2>Filtered summary</h2><p>Based on your Dashboard year and location filters</p></div></div><div class="table-scroll"><table><thead><tr><th>Year</th><th>Location</th><th>Planted</th><th>Living</th><th>Dead</th><th>Replaced</th><th>Survival rate</th></tr></thead><tbody id="reportRows"></tbody></table></div></article></section>
 
       <section class="page" id="page-settings"><div class="page-heading"><div><p class="eyebrow">WORKSPACE / PREFERENCES</p><h1>Settings</h1><p class="page-intro">Prototype workspace preferences and program details.</p></div></div><div class="settings-layout"><article class="panel settings-panel"><div class="panel-heading"><div><h2>Program profile</h2><p>Sample organization details</p></div></div><form id="settingsForm" class="form-grid settings-form"><label class="field">Program name<input name="programName" value="Community Reforestation Program"></label><label class="field">Program lead<input name="lead" value="Maria Santos"></label><label class="field">Municipality<input name="municipality" value="San Isidro"></label><label class="field">Reporting year<select name="reportingYear"><option>2025</option><option>2024</option><option>2023</option></select></label><div class="field-wide form-actions"><button class="button button-primary" type="submit">Save preferences</button></div></form></article><article class="panel settings-panel"><div class="panel-heading"><div><h2>Display preferences</h2><p>Local prototype controls</p></div></div><label class="setting-row"><span><strong>Inspection reminders</strong><small>Show upcoming site visits on the dashboard</small></span><input type="checkbox" checked></label><label class="setting-row"><span><strong>Compact data tables</strong><small>Use tighter spacing for record lists</small></span><input type="checkbox"></label></article></div></section>
     </main>
@@ -94,6 +94,6 @@
   <div class="modal-backdrop" id="modalBackdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><p class="eyebrow" id="modalEyebrow">WORKSPACE</p><h2 id="modalTitle">Add item</h2></div><button class="icon-button" id="closeModal" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button></div><form id="modalForm"><div class="modal-fields" id="modalFields"></div><div class="modal-footer"><button type="button" class="button button-quiet" id="cancelModal">Cancel</button><button type="submit" class="button button-primary">Save changes</button></div></form></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=4" defer></script>
 </body>
 </html>

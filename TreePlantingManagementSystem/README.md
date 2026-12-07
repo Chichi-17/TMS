@@ -27,7 +27,7 @@ TreePlantingManagementSystem/
 - Survival records and filtered report preview
 - Settings screen
 
-The dashboard uses seeded demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. PDF/Excel/CSV controls are intentionally presentation placeholders.
+The dashboard uses sample demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Year and location filters update the dashboard and report preview. Changes made in forms are kept in browser memory only and reset on refresh. The filtered summary can be downloaded as a PDF or as a CSV file that opens in Excel. The browser's download settings determine whether a save-location dialog appears or files go directly to the configured download folder.
 
 ## Run in Visual Studio
 

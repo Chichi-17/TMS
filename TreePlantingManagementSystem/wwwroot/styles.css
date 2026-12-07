@@ -242,6 +242,20 @@ tbody tr:hover { background: #fbfdfb; }
 .toast.show { opacity: 1; transform: translateY(0); }
 .toast.error { color: #8c3732; border-color: #f1d8d5; background: #fff7f6; }
 
+@media print {
+  @page { margin: 14mm; }
+  body { min-width: 0; background: #fff; }
+  .sidebar, .topbar, .page:not(#page-reports), .report-actions, .toast { display: none !important; }
+  .main-content { width: 100%; margin: 0; padding: 0; }
+  #page-reports { display: block !important; padding: 0; animation: none; }
+  #page-reports > .page-heading { margin-bottom: 12px; }
+  .report-band { margin: 0 0 14px; padding: 12px; background: #fff; }
+  .report-preview { padding: 12px; }
+  .report-preview .table-scroll { overflow: visible; }
+  .report-preview .panel-heading { margin-bottom: 10px; }
+  .report-preview table { width: 100%; }
+}
+
 @media (max-width: 1080px) {
   .main-content { padding-right: 24px; padding-left: 24px; }
   .kpi-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
