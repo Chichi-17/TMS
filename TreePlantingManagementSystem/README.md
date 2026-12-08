@@ -17,7 +17,7 @@ TreePlantingManagementSystem/
 
 ## Included prototype modules
 
-- Dashboard KPIs, planting-year chart, location distribution, and recent activity
+- Dashboard KPIs, planting-year chart, location distribution with a leading-site spotlight, sample 2,000-tree goal tracker, and activity feed
 - Planting records with sample add, edit, archive, and search interactions
 - Planting locations with barangay details, coordinates, and a map preview
 - Tree species catalog
@@ -27,7 +27,7 @@ TreePlantingManagementSystem/
 - Survival records and filtered report preview
 - Settings screen
 
-The dashboard uses seeded demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. PDF/Excel/CSV controls are intentionally presentation placeholders.
+The dashboard uses seeded demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Its sample program goal and activity feed update when planting or inspection changes are made in the current browser session; they reset on refresh and are not shared across users. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. PDF/Excel/CSV controls are intentionally presentation placeholders.
 
 ## Run in Visual Studio
 

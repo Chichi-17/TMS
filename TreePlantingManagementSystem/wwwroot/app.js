@@ -20,7 +20,14 @@ const state = {
     { id: 2, title: "Watershed site inspection", date: "2026-12-15", locationId: 2, status: "scheduled", notes: "Check erosion control and replacement areas." },
     { id: 3, title: "Greenbelt follow-up", date: "2026-11-27", locationId: 3, status: "completed", notes: "Seedling growth is steady after recent rain." }
   ],
+  programGoal: 2000,
+  activity: [
+    { type: "inspection", title: "Field inspection completed", detail: "Greenbelt follow-up · Community Greenbelt", occurredAt: "2026-11-27T09:00:00" },
+    { type: "planting", title: "Planting batch recorded", detail: "420 Narra · Riverside Reforestation", occurredAt: "2025-03-22T09:00:00" },
+    { type: "planting", title: "Planting batch recorded", detail: "280 Mahogany · East Ridge Watershed", occurredAt: "2024-08-04T09:00:00" }
+  ],
   filters: { year: "", locationId: "" },
+  recordSort: { key: "plantedOn", direction: "desc" },
   modal: null,
   map: null,
   markers: null,
@@ -36,6 +43,11 @@ const speciesById = id => state.species.find(item => item.id === Number(id));
 const locationById = id => state.locations.find(item => item.id === Number(id));
 const living = record => Number(record.alive) + Number(record.replaced);
 const activeRecords = () => state.records.filter(record => !record.archived);
+
+function addActivity(type, title, detail) {
+  state.activity.unshift({ type, title, detail, occurredAt: new Date().toISOString() });
+  state.activity = state.activity.slice(0, 8);
+}
 
 function showToast(message, error = false) {
   const toast = $("#toast");
@@ -83,31 +95,140 @@ function renderDashboard() {
   $("#totalDead").textContent = number(totals.dead);
   $("#survivalRate").innerHTML = `${survival.toFixed(1)}<small>%</small>`;
 
+  const programPlanted = activeRecords().reduce((sum, record) => sum + Number(record.quantity), 0);
+  const goalProgress = Math.min(100, programPlanted / state.programGoal * 100);
+  const goalRemaining = Math.max(0, state.programGoal - programPlanted);
+  $("#goalTarget").textContent = number(state.programGoal);
+  $("#goalPlanted").textContent = number(programPlanted);
+  $("#goalProgressPercent").textContent = `${goalProgress.toFixed(1)}%`;
+  $("#goalProgressText").textContent = goalRemaining
+    ? `${number(goalRemaining)} more trees to reach the sample goal.`
+    : programPlanted === state.programGoal
+      ? "Sample planting goal reached."
+      : `${number(programPlanted - state.programGoal)} trees above the sample goal.`;
+  $("#goalProgressFill").style.width = `${goalProgress}%`;
+  $("#goalProgressBar").setAttribute("aria-valuenow", String(Math.min(programPlanted, state.programGoal)));
+  $("#goalProgressBar").setAttribute("aria-valuetext", `${number(programPlanted)} trees planted of ${number(state.programGoal)} sample goal (${goalProgress.toFixed(1)}%).`);
+  renderActivity();
+
   const years = [...new Set(records.map(record => Number(record.year)))].sort((a, b) => a - b);
   const yearData = years.map(year => records.filter(record => Number(record.year) === year).reduce((sum, record) => ({
     year, planted: sum.planted + Number(record.quantity), living: sum.living + living(record)
   }), { year, planted: 0, living: 0 }));
   const maxYear = Math.max(1, ...yearData.map(row => row.planted));
-  $("#yearChart").innerHTML = yearData.length ? yearData.map(row => `<div class="year-bar-group" title="${row.year}: ${number(row.living)} living of ${number(row.planted)} planted"><small>${Math.round(row.living / row.planted * 100)}%</small><div class="year-bar" style="height:${Math.max(2, row.planted / maxYear * 100)}%"></div><div class="year-bar living" style="height:${Math.max(2, row.living / maxYear * 100)}%"></div><label>${row.year}</label></div>`).join("") : `<div class="empty-state">No records match these filters.</div>`;
+  const chartStep = Math.max(100, Math.ceil(maxYear / 4 / 100) * 100);
+  const chartMax = chartStep * 4;
+  $("#yearChartScale").innerHTML = yearData.length
+    ? Array.from({ length: 5 }, (_, index) => `<span>${number((4 - index) * chartStep)}</span>`).join("")
+    : "";
+  $("#yearChart").innerHTML = yearData.length ? yearData.map(row => `<div class="year-bar-group" title="${row.year}: ${number(row.living)} living of ${number(row.planted)} planted"><div class="year-bar" style="height:${Math.max(2, row.planted / chartMax * 100)}%"><span class="bar-value">${number(row.planted)}</span></div><div class="year-bar living" style="height:${Math.max(2, row.living / chartMax * 100)}%"></div><label>${row.year}</label></div>`).join("") : `<div class="empty-state">No records match these filters.</div>`;
 
-  const locationData = state.locations.filter(item => !item.archived).map(location => ({
-    location,
-    planted: records.filter(record => Number(record.locationId) === location.id).reduce((total, record) => total + Number(record.quantity), 0)
-  })).sort((a, b) => b.planted - a.planted).slice(0, 5);
+  const locationData = state.locations.filter(item => !item.archived).map(location => {
+    const siteRecords = records.filter(record => Number(record.locationId) === location.id);
+    return {
+      location,
+      planted: siteRecords.reduce((total, record) => total + Number(record.quantity), 0),
+      living: siteRecords.reduce((total, record) => total + living(record), 0)
+    };
+  }).sort((a, b) => b.planted - a.planted).slice(0, 5);
   const maxLocation = Math.max(1, ...locationData.map(item => item.planted));
   $("#locationBars").innerHTML = locationData.length ? locationData.map(item => `<div class="location-row"><span class="location-name" title="${escapeHtml(item.location.siteName)}">${escapeHtml(item.location.siteName)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(item.planted ? 3 : 0, item.planted / maxLocation * 100)}%"></div></div><span class="location-count">${number(item.planted)}</span></div>`).join("") : `<div class="empty-state">No location data.</div>`;
+  const leadingSite = locationData.find(item => item.planted > 0);
+  $("#locationSpotlight").innerHTML = leadingSite
+    ? `<span class="location-spotlight-icon" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><span class="location-spotlight-copy"><small>LEADING SITE</small><strong>${escapeHtml(leadingSite.location.siteName)}</strong><span>${escapeHtml(`${leadingSite.location.barangay}, ${leadingSite.location.municipality}`)}</span></span><span class="location-spotlight-stat"><strong>${number(leadingSite.planted)}</strong><small>planted</small></span><span class="location-spotlight-survival">${leadingSite.planted ? (leadingSite.living / leadingSite.planted * 100).toFixed(1) : "0.0"}% living</span>`
+    : `<div class="location-spotlight-empty"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>No site activity matches these filters.</span></div>`;
+  const latestNote = state.schedules
+    .filter(item => item.status === "completed" && item.notes)
+    .sort((a, b) => b.date.localeCompare(a.date))[0];
+  $("#dashboardNoteTitle").textContent = latestNote?.title || "No field notes yet";
+  $("#dashboardNoteText").textContent = latestNote?.notes || "No field notes recorded yet.";
+  $("#dashboardNoteMeta").textContent = latestNote
+    ? `${formatDate(latestNote.date)} · ${locationById(latestNote.locationId)?.barangay || "All locations"}`
+    : "";
   const recent = [...records].sort((a, b) => b.plantedOn.localeCompare(a.plantedOn)).slice(0, 6);
   $("#recentRows").innerHTML = recent.length ? recent.map(record => `<tr><td>${formatDate(record.plantedOn)}</td><td>${escapeHtml(speciesById(record.speciesId)?.name || "Archived species")}</td><td>${escapeHtml(locationById(record.locationId)?.barangay || "Archived site")}</td><td>${record.year}</td><td>${number(record.quantity)}</td><td><span class="status-pill">${number(living(record))}</span></td><td><span class="status-tag">${record.dead ? "Monitoring" : "On track"}</span></td></tr>`).join("") : `<tr><td colspan="7" class="empty-cell">No planting records match the selected filters.</td></tr>`;
 }
 
+function renderActivity() {
+  const icons = {
+    planting: "i-sprout",
+    inspection: "i-calendar",
+    location: "i-pin",
+    species: "i-tree",
+    status: "i-chart",
+    archive: "i-archive"
+  };
+  const entries = state.activity.slice(0, 4);
+  $("#activityFeed").innerHTML = entries.length ? entries.map(entry => {
+    const elapsed = Math.max(0, Date.now() - new Date(entry.occurredAt).getTime());
+    const timeLabel = elapsed < 60000
+      ? "Just now"
+      : elapsed < 3600000
+        ? `${Math.floor(elapsed / 60000)}m ago`
+        : elapsed < 86400000
+          ? `${Math.floor(elapsed / 3600000)}h ago`
+          : formatDate(entry.occurredAt, { month: "short", day: "numeric", year: "numeric" });
+    return `<li class="activity-item"><span class="activity-icon ${escapeHtml(entry.type)}"><svg aria-hidden="true"><use href="#${icons[entry.type] || "i-leaf"}"/></svg></span><div class="activity-copy"><strong>${escapeHtml(entry.title)}</strong><p>${escapeHtml(entry.detail)}</p></div><time datetime="${escapeHtml(entry.occurredAt)}">${timeLabel}</time></li>`;
+  }).join("") : `<li class="activity-empty"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>Activity from this session will appear here.</span></li>`;
+}
+
+function trackSavedActivity(kind, item, value) {
+  if (kind === "record") {
+    const record = item || state.records[state.records.length - 1];
+    const species = speciesById(record.speciesId);
+    const location = locationById(record.locationId);
+    addActivity("planting", `Planting record ${item ? "updated" : "added"}`, `${number(record.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Archived site"}`);
+  } else if (kind === "location") {
+    addActivity("location", `Planting location ${item ? "updated" : "added"}`, `${value.siteName} · ${value.barangay}`);
+  } else if (kind === "species") {
+    addActivity("species", `Tree species ${item ? "updated" : "added"}`, value.scientificName ? `${value.name} · ${value.scientificName}` : value.name);
+  } else if (kind === "schedule") {
+    const location = locationById(value.locationId);
+    addActivity("inspection", "Inspection scheduled", `${value.title} · ${location?.siteName || "All locations"}`);
+  } else if (kind === "status") {
+    const species = speciesById(item.speciesId);
+    addActivity("status", "Tree status updated", `${number(value.quantity)} ${species?.name || "trees"} · ${value.fromStatus} → ${value.toStatus}`);
+  }
+}
+
 function renderRecords() {
   const search = $("#recordSearch")?.value || "";
-  const rows = filteredRecords(search).sort((a, b) => b.plantedOn.localeCompare(a.plantedOn));
+  const sortValues = {
+    plantedOn: record => record.plantedOn,
+    species: record => speciesById(record.speciesId)?.name || "Archived species",
+    location: record => {
+      const location = locationById(record.locationId);
+      return `${location?.siteName || "Archived site"}, ${location?.barangay || ""}`;
+    },
+    year: record => Number(record.year),
+    quantity: record => Number(record.quantity),
+    alive: record => Number(record.alive),
+    dead: record => Number(record.dead),
+    replaced: record => Number(record.replaced)
+  };
+  const valueFor = sortValues[state.recordSort.key] || sortValues.plantedOn;
+  const direction = state.recordSort.direction === "asc" ? 1 : -1;
+  const rows = filteredRecords(search).sort((a, b) => {
+    const left = valueFor(a);
+    const right = valueFor(b);
+    const comparison = typeof left === "number" && typeof right === "number"
+      ? left - right
+      : String(left).localeCompare(String(right), undefined, { numeric: true, sensitivity: "base" });
+    return comparison * direction || b.plantedOn.localeCompare(a.plantedOn);
+  });
+  $("#recordSort").value = state.recordSort.key;
+  $$("[data-sort-header]").forEach(header => {
+    const active = header.dataset.sortHeader === state.recordSort.key;
+    header.setAttribute("aria-sort", active ? (direction === 1 ? "ascending" : "descending") : "none");
+    const button = $("button", header);
+    button.querySelector("span").textContent = active ? (direction === 1 ? "↑" : "↓") : "↕";
+    button.setAttribute("aria-label", `Sort by ${button.firstChild.textContent.trim()}, ${active ? (direction === 1 ? "ascending" : "descending") : "not sorted"}`);
+  });
   $("#recordSummary").textContent = `${rows.length} visible planting record${rows.length === 1 ? "" : "s"} · sample data`;
   $("#recordRows").innerHTML = rows.length ? rows.map(record => {
     const species = speciesById(record.speciesId);
     const location = locationById(record.locationId);
-    return `<tr><td>${formatDate(record.plantedOn)}</td><td>${escapeHtml(species?.name || "Archived species")}</td><td>${escapeHtml(`${location?.siteName || "Archived site"}, ${location?.barangay || ""}`)}</td><td>${record.year}</td><td>${number(record.quantity)}</td><td><span class="status-pill">${number(record.alive)}</span></td><td><span class="status-pill dead">${number(record.dead)}</span></td><td><span class="status-pill replaced">${number(record.replaced)}</span></td><td><div class="row-actions"><button class="mini-button" title="Edit record" aria-label="Edit record" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive record" aria-label="Archive record" data-archive-record="${record.id}"><svg><use href="#i-archive"/></svg></button></div></td></tr>`;
+    return `<tr><td data-label="Planting date"><span class="record-cell-label">Planting date</span>${formatDate(record.plantedOn)}</td><td data-label="Species"><span class="record-cell-label">Species</span>${escapeHtml(species?.name || "Archived species")}</td><td data-label="Location"><span class="record-cell-label">Location</span>${escapeHtml(`${location?.siteName || "Archived site"}, ${location?.barangay || ""}`)}</td><td data-label="Year"><span class="record-cell-label">Year</span>${record.year}</td><td data-label="Planted"><span class="record-cell-label">Planted</span>${number(record.quantity)}</td><td data-label="Alive"><span class="record-cell-label">Alive</span><span class="status-pill" aria-label="Alive trees: ${number(record.alive)}">${number(record.alive)}</span></td><td data-label="Dead"><span class="record-cell-label">Dead</span><span class="status-pill dead" aria-label="Dead trees: ${number(record.dead)}">${number(record.dead)}</span></td><td data-label="Replaced"><span class="record-cell-label">Replaced</span><span class="status-pill replaced" aria-label="Replaced trees: ${number(record.replaced)}">${number(record.replaced)}</span></td><td class="record-actions-cell" data-label="Actions"><div class="row-actions"><button class="mini-button" title="Edit record" aria-label="Edit record" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive record" aria-label="Archive record" data-archive-record="${record.id}"><svg><use href="#i-archive"/></svg></button></div></td></tr>`;
   }).join("") : `<tr><td colspan="9" class="empty-cell">No matching records.</td></tr>`;
 }
 
@@ -244,11 +365,32 @@ function setPage(name) {
 function field(label, name, type, value = "", options = {}) {
   const required = options.required === false ? "" : "required";
   const wide = options.wide ? " field-wide" : "";
+  const error = `<span class="field-error" id="field-error-${name}" role="alert" hidden></span>`;
+  const accessibility = `aria-describedby="field-error-${name}" aria-invalid="false"`;
   if (type === "select") {
-    return `<label class="field${wide}">${label}<select name="${name}" ${required}>${(options.choices || []).map(item => `<option value="${escapeHtml(item.value)}" ${String(item.value) === String(value) ? "selected" : ""}>${escapeHtml(item.label)}</option>`).join("")}</select></label>`;
+    return `<label class="field${wide}">${label}<select name="${name}" ${required} ${accessibility}>${(options.choices || []).map(item => `<option value="${escapeHtml(item.value)}" ${String(item.value) === String(value) ? "selected" : ""}>${escapeHtml(item.label)}</option>`).join("")}</select>${error}</label>`;
   }
-  if (type === "textarea") return `<label class="field${wide}">${label}<textarea name="${name}" rows="3" ${required}>${escapeHtml(value)}</textarea></label>`;
-  return `<label class="field${wide}">${label}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${required} ${options.min != null ? `min="${options.min}"` : ""} ${options.max != null ? `max="${options.max}"` : ""} ${options.step ? `step="${options.step}"` : ""} placeholder="${options.placeholder || ""}"></label>`;
+  if (type === "textarea") return `<label class="field${wide}">${label}<textarea name="${name}" rows="3" ${required} ${accessibility}>${escapeHtml(value)}</textarea>${error}</label>`;
+  return `<label class="field${wide}">${label}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${required} ${accessibility} ${options.min != null ? `min="${options.min}"` : ""} ${options.max != null ? `max="${options.max}"` : ""} ${options.step ? `step="${options.step}"` : ""} placeholder="${options.placeholder || ""}">${error}</label>`;
+}
+
+function showFieldError(name, message) {
+  const control = $(`#modalFields [name="${name}"]`);
+  const error = $(`#field-error-${name}`);
+  if (!control || !error) return;
+  error.textContent = message;
+  error.hidden = false;
+  control.setAttribute("aria-invalid", "true");
+  control.focus();
+}
+
+function clearFieldError(control) {
+  if (!control.name) return;
+  const error = $(`#field-error-${control.name}`);
+  if (!error) return;
+  error.textContent = "";
+  error.hidden = true;
+  control.setAttribute("aria-invalid", "false");
 }
 
 function openModal(kind, item = null) {
@@ -299,12 +441,17 @@ function formValues(form) {
 function saveModal(event) {
   event.preventDefault();
   if (!state.modal) return;
+  $$(".field-error", $("#modalFields")).forEach(error => {
+    error.textContent = "";
+    error.hidden = true;
+  });
+  $$("#modalFields [aria-invalid='true']").forEach(control => control.setAttribute("aria-invalid", "false"));
   const { kind, item } = state.modal;
   const value = formValues(event.currentTarget);
   if (kind === "record") {
     if (item) {
       const nonAlive = item.dead + item.replaced;
-      if (value.quantity < nonAlive) return showToast("Total planted cannot be lower than trees already marked dead or replaced.", true);
+      if (value.quantity < nonAlive) return showFieldError("quantity", `Total planted must be at least ${nonAlive} to include trees already marked dead or replaced.`);
       item.quantity = value.quantity;
       item.alive = value.quantity - nonAlive;
       Object.assign(item, value);
@@ -321,25 +468,41 @@ function saveModal(event) {
   if (kind === "schedule") state.schedules.push({ id: state.nextId++, ...value, status: "scheduled" });
   if (kind === "status") {
     const quantity = Number(value.quantity);
-    if (quantity < 1 || quantity > item[value.fromStatus]) return showToast("Enter a tree count available in the selected current status.", true);
-    if (value.fromStatus === value.toStatus) return showToast("Choose a different new status.", true);
+    if (quantity < 1 || quantity > item[value.fromStatus]) return showFieldError("quantity", `Enter a count from 1 to ${number(item[value.fromStatus])} for the selected current status.`);
+    if (value.fromStatus === value.toStatus) return showFieldError("toStatus", "Choose a new status different from the current status.");
     item[value.fromStatus] -= quantity;
     item[value.toStatus] += quantity;
     item.notes = value.notes || item.notes;
   }
+  trackSavedActivity(kind, item, value);
   closeModal();
   renderAll();
-  showToast(kind === "status" ? "Sample tree status updated." : item ? "Changes saved in this prototype." : "Sample item added.");
+  const successMessages = {
+    record: item ? "Planting record updated for this session." : "Planting record added for this session.",
+    location: item ? "Planting location updated for this session." : "Planting location added for this session.",
+    species: item ? "Tree species updated for this session." : "Tree species added for this session.",
+    schedule: "Inspection scheduled for this session.",
+    status: "Tree status updated for this session."
+  };
+  showToast(successMessages[kind]);
 }
 
 function archiveItem(kind, id) {
-  const label = kind === "record" ? "planting record" : kind;
+  const label = { record: "planting record", location: "planting location", species: "tree species" }[kind];
   if (!confirm(`Archive this ${label}?`)) return;
   const collection = kind === "record" ? state.records : kind === "location" ? state.locations : state.species;
   const item = collection.find(row => row.id === Number(id));
-  if (item) item.archived = true;
+  if (item) {
+    item.archived = true;
+    if (kind === "record") {
+      const species = speciesById(item.speciesId);
+      const location = locationById(item.locationId);
+      addActivity("archive", "Planting record archived", `${number(item.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Archived site"}`);
+    } else if (kind === "location") addActivity("archive", "Planting location archived", `${item.siteName} · ${item.barangay}`);
+    else addActivity("archive", "Tree species archived", item.name);
+  }
   renderAll();
-  showToast(`${label[0].toUpperCase()}${label.slice(1)} archived in this prototype.`);
+  showToast(`${label[0].toUpperCase()}${label.slice(1)} archived for this session.`);
 }
 
 function bindEvents() {
@@ -348,6 +511,16 @@ function bindEvents() {
   $("#filterYear").addEventListener("change", event => { state.filters.year = event.target.value; renderAll(); });
   $("#filterLocation").addEventListener("change", event => { state.filters.locationId = event.target.value; renderAll(); });
   $("#recordSearch").addEventListener("input", renderRecords);
+  $("#modalFields").addEventListener("input", event => clearFieldError(event.target));
+  $("#modalFields").addEventListener("change", event => clearFieldError(event.target));
+  $("#modalFields").addEventListener("invalid", event => {
+    if (event.target.name) showFieldError(event.target.name, event.target.validationMessage);
+  }, true);
+  $("#recordSort").addEventListener("change", event => {
+    state.recordSort.key = event.target.value;
+    state.recordSort.direction = ["species", "location"].includes(state.recordSort.key) ? "asc" : "desc";
+    renderRecords();
+  });
   $("#mobileMenu").addEventListener("click", () => $("#sidebar").classList.toggle("open"));
   $$("[data-action]").forEach(button => button.addEventListener("click", () => openModal(button.dataset.action.replace("new-", ""))));
   $("#modalForm").addEventListener("submit", saveModal);
@@ -362,6 +535,15 @@ function bindEvents() {
     const data = button.dataset;
     if (data.editRecord) openModal("record", state.records.find(item => item.id === Number(data.editRecord)));
     if (data.archiveRecord) archiveItem("record", data.archiveRecord);
+    if (data.sortRecords) {
+      if (state.recordSort.key === data.sortRecords) {
+        state.recordSort.direction = state.recordSort.direction === "asc" ? "desc" : "asc";
+      } else {
+        state.recordSort.key = data.sortRecords;
+        state.recordSort.direction = ["species", "location"].includes(data.sortRecords) ? "asc" : "desc";
+      }
+      renderRecords();
+    }
     if (data.editLocation) openModal("location", state.locations.find(item => item.id === Number(data.editLocation)));
     if (data.archiveLocation) archiveItem("location", data.archiveLocation);
     if (data.editSpecies) openModal("species", state.species.find(item => item.id === Number(data.editSpecies)));
@@ -369,8 +551,13 @@ function bindEvents() {
     if (data.updateStatus) openModal("status", state.records.find(item => item.id === Number(data.updateStatus)));
     if (data.completeSchedule) {
       const schedule = state.schedules.find(item => item.id === Number(data.completeSchedule));
-      if (schedule) schedule.status = "completed";
+      if (schedule) {
+        schedule.status = "completed";
+        const location = locationById(schedule.locationId);
+        addActivity("inspection", "Inspection completed", `${schedule.title} · ${location?.siteName || "All locations"}`);
+      }
       renderSchedule();
+      renderDashboard();
       showToast("Inspection marked completed in this prototype.");
     }
     if (data.export) showToast(`${data.export} export is a presentation placeholder in this draft.`);

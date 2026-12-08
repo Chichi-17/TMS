@@ -4,12 +4,12 @@
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <meta name="theme-color" content="#14532d">
-  <title>Canopy | Tree Planting Management</title>
+  <title>SyncLeaf | Tree Planting Management</title>
   <link rel="preconnect" href="https://fonts.googleapis.com">
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=DM+Sans:wght@400;500;600;700&family=Newsreader:opsz,wght@6..72,500;6..72,600&display=swap" rel="stylesheet">
   <link rel="stylesheet" href="https://unpkg.com/leaflet@1.9.4/dist/leaflet.css" integrity="sha256-p4NxAoJBhIIN+hmNHrzRCf9tD/miZyoHS5obTRR9BMY=" crossorigin="">
-  <link rel="stylesheet" href="/styles.css">
+  <link rel="stylesheet" href="/styles.css?v=10">
 </head>
 <body>
   <svg class="icon-library" aria-hidden="true" xmlns="http://www.w3.org/2000/svg">
@@ -20,6 +20,7 @@
     <symbol id="i-calendar" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="2"/><path d="M16 3v4M8 3v4M3 10h18"/></symbol>
     <symbol id="i-chart" viewBox="0 0 24 24"><path d="M4 19V5m0 14h17"/><path d="m7 15 4-4 3 2 6-7"/></symbol>
     <symbol id="i-search" viewBox="0 0 24 24"><circle cx="10.8" cy="10.8" r="6.8"/><path d="m16 16 5 5"/></symbol>
+    <symbol id="i-filter" viewBox="0 0 24 24"><path d="M4 5h16l-6.5 7.5v5L10.5 20v-7.5L4 5Z"/></symbol>
     <symbol id="i-plus" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></symbol>
     <symbol id="i-download" viewBox="0 0 24 24"><path d="M12 3v12m-5-5 5 5 5-5M4 20h16"/></symbol>
     <symbol id="i-menu" viewBox="0 0 24 24"><path d="M4 7h16M4 12h16M4 17h16"/></symbol>
@@ -33,7 +34,7 @@
 
   <div class="app-shell">
     <aside class="sidebar" id="sidebar">
-      <a class="brand" href="#dashboard" aria-label="Canopy dashboard"><span class="brand-mark"><svg><use href="#i-leaf"/></svg></span><span class="brand-copy"><strong>canopy</strong><small>field operations</small></span></a>
+      <a class="brand" href="#dashboard" aria-label="SyncLeaf dashboard"><span class="brand-mark"><img src="/images/syncleaf-mark.png" alt=""></span><span class="brand-copy"><strong>SyncLeaf</strong><small>field operations</small></span></a>
       <div class="nav-caption">WORKSPACE</div>
       <nav class="main-nav" aria-label="Main navigation">
         <button class="nav-link active" data-page="dashboard"><svg><use href="#i-grid"/></svg><span>Dashboard</span></button>
@@ -59,18 +60,80 @@
 
       <section class="page active" id="page-dashboard">
         <div class="page-heading"><div><p class="eyebrow">TREE PROGRAM / OVERVIEW</p><h1>Good morning.</h1><p class="page-intro">A clear view of your planting work and what is thriving.</p></div><button class="button button-primary" data-action="new-record"><svg><use href="#i-plus"/></svg> Add planting</button></div>
-        <div class="filter-strip"><span class="filter-label">Showing</span><label class="select-wrap"><span class="sr-only">Planting year filter</span><select id="filterYear"><option value="">All years</option></select></label><label class="select-wrap"><span class="sr-only">Location filter</span><select id="filterLocation"><option value="">All locations</option></select></label><span class="filter-updated">Sample program data</span></div>
+        <div class="filter-strip"><span class="filter-label"><svg><use href="#i-filter"/></svg> Showing</span><label class="select-wrap"><span class="sr-only">Planting year filter</span><select id="filterYear"><option value="">All years</option></select></label><label class="select-wrap"><span class="sr-only">Location filter</span><select id="filterLocation"><option value="">All locations</option></select></label><span class="filter-updated">Sample program data</span></div>
         <div class="kpi-grid">
-          <article class="kpi-card kpi-primary"><div class="kpi-top"><span>Total planted trees</span><span class="kpi-icon"><svg><use href="#i-leaf"/></svg></span></div><strong id="totalPlanted">—</strong><div class="kpi-foot"><span class="kpi-marker"></span> Across active planting records</div></article>
-          <article class="kpi-card"><div class="kpi-top"><span>Living trees</span><span class="kpi-icon icon-light"><svg><use href="#i-sprout"/></svg></span></div><strong id="totalLiving">—</strong><div class="kpi-foot"><span class="status-dot"></span> Alive and replaced trees</div></article>
-          <article class="kpi-card"><div class="kpi-top"><span>Dead trees</span><span class="kpi-icon icon-warm"><svg><use href="#i-alert"/></svg></span></div><strong id="totalDead">—</strong><div class="kpi-foot">Recorded during monitoring</div></article>
-          <article class="kpi-card"><div class="kpi-top"><span>Overall survival</span><span class="kpi-icon icon-light"><svg><use href="#i-chart"/></svg></span></div><strong id="survivalRate">—<small>%</small></strong><div class="kpi-foot">Living trees / total planted</div></article>
+          <article class="kpi-card kpi-primary kpi-planted"><div class="kpi-top"><span>Total planted trees</span><span class="kpi-icon"><svg><use href="#i-leaf"/></svg></span></div><strong id="totalPlanted">—</strong><div class="kpi-foot"><span class="kpi-marker"></span> Across active planting records</div></article>
+          <article class="kpi-card kpi-living"><div class="kpi-top"><span>Living trees</span><span class="kpi-icon icon-light"><svg><use href="#i-sprout"/></svg></span></div><strong id="totalLiving">—</strong><div class="kpi-foot"><span class="status-dot"></span> Alive and replaced trees</div></article>
+          <article class="kpi-card kpi-dead"><div class="kpi-top"><span>Dead trees</span><span class="kpi-icon icon-warm"><svg><use href="#i-alert"/></svg></span></div><strong id="totalDead">—</strong><div class="kpi-foot">Recorded during monitoring</div></article>
+          <article class="kpi-card kpi-survival"><div class="kpi-top"><span>Overall survival</span><span class="kpi-icon icon-light"><svg><use href="#i-chart"/></svg></span></div><strong id="survivalRate">—<small>%</small></strong><div class="kpi-foot">Living trees / total planted</div></article>
         </div>
-        <div class="analytics-grid"><article class="panel chart-panel"><div class="panel-heading"><div><h2>Yearly tree planting</h2><p>Planted and currently living by batch year</p></div><span class="chart-legend"><i class="legend-plant"></i> Planted <i></i> Living</span></div><div class="year-chart" id="yearChart"></div><div class="chart-axis-note">Trees planted</div></article><article class="panel distribution-panel"><div class="panel-heading"><div><h2>Distribution by location</h2><p>Active planting records by site</p></div><button class="text-button" data-nav="locations">View sites <span>→</span></button></div><div class="location-bars" id="locationBars"></div></article></div>
+        <div class="analytics-grid">
+          <article class="panel chart-panel">
+            <div class="panel-heading"><div><p class="eyebrow dashboard-panel-label">PLANTING OVERVIEW</p><h2>Yearly tree planting</h2><p>Planted and currently living by batch year</p></div><span class="chart-legend"><i class="legend-plant"></i> Planted <i></i> Living</span></div>
+            <div class="year-chart-shell"><div class="chart-y-axis" id="yearChartScale" aria-hidden="true"></div><div class="year-chart" id="yearChart" role="img" aria-label="Planted and living trees by year"></div></div>
+            <div class="chart-axis-note">Trees planted</div>
+          </article>
+          <div class="dashboard-side">
+            <article class="panel distribution-panel">
+              <div class="panel-heading"><div><p class="eyebrow dashboard-panel-label">FIELD COVERAGE</p><h2>By location</h2></div><button class="text-button" data-nav="locations">View all <span>→</span></button></div>
+              <div class="location-bars" id="locationBars"></div>
+              <div id="locationSpotlight" class="location-spotlight"></div>
+            </article>
+            <article class="field-notes-card">
+              <div class="field-note-art" aria-hidden="true">
+                <svg viewBox="0 0 180 210" preserveAspectRatio="xMidYMid slice">
+                  <defs>
+                    <linearGradient id="fieldSky" x1="0" y1="0" x2="0" y2="1"><stop stop-color="#b9d994"/><stop offset="1" stop-color="#edf0bd"/></linearGradient>
+                    <linearGradient id="fieldGround" x1="0" y1="0" x2="1" y2="1"><stop stop-color="#78964c"/><stop offset="1" stop-color="#315d3b"/></linearGradient>
+                  </defs>
+                  <rect width="180" height="210" fill="url(#fieldSky)"/>
+                  <circle cx="141" cy="42" r="19" fill="#f3e7a5" opacity=".8"/>
+                  <path d="M0 104Q39 70 77 103t103-4v111H0Z" fill="#94ad66"/>
+                  <path d="M0 132q41-29 83 0t97-9v87H0Z" fill="url(#fieldGround)"/>
+                  <path d="M0 173q47-31 94-2t86-10v49H0Z" fill="#244d36"/>
+                  <g fill="#315e3d">
+                    <path d="M30 133V75h7v58Zm-16-32q0-24 20-34 20 10 20 34-20-9-40 0Zm6 22q0-19 14-27 15 8 15 27-15-8-29 0Z"/>
+                    <path d="M127 139V81h7v58Zm-17-32q0-24 20-34 20 10 20 34-20-9-40 0Zm6 22q0-19 14-27 15 8 15 27-15-8-29 0Z"/>
+                  </g>
+                  <g fill="#c1d477">
+                    <path d="M65 174q-8-13 3-24 11 11 3 24Zm10 8q-5-13 8-19 7 13-5 20Zm-21 2q-3-14 10-17 5 13-8 19Z"/>
+                    <path d="M103 165q-8-13 3-24 11 11 3 24Zm10 8q-5-13 8-19 7 13-5 20Zm-21 2q-3-14 10-17 5 13-8 19Z"/>
+                  </g>
+                </svg>
+              </div>
+              <div class="field-note-copy">
+                <p class="eyebrow">FIELD NOTES</p>
+                <h2 id="dashboardNoteTitle">Recent field observation</h2>
+                <p id="dashboardNoteText">Notes from your latest completed site visit.</p>
+                <small id="dashboardNoteMeta"></small>
+                <button class="text-button" data-nav="schedule">View field notes <span>→</span></button>
+              </div>
+            </article>
+          </div>
+        </div>
+        <div class="dashboard-updates">
+          <article class="goal-panel">
+            <div class="goal-heading">
+              <div class="goal-title"><span class="goal-title-icon" aria-hidden="true"><svg><use href="#i-sprout"/></svg></span><div><p class="eyebrow">PROGRAM GOAL · SAMPLE</p><h2>Planting progress</h2></div></div>
+              <span class="goal-percent" id="goalProgressPercent">0%</span>
+            </div>
+            <div class="goal-total"><strong id="goalPlanted">0</strong><span> of <b id="goalTarget">2,000</b> trees</span></div>
+            <p class="goal-description" id="goalProgressText">Loading sample progress...</p>
+            <div class="goal-progress" id="goalProgressBar" role="progressbar" aria-label="Sample program planting goal" aria-valuemin="0" aria-valuemax="2000" aria-valuenow="0"><span id="goalProgressFill"></span></div>
+            <div class="goal-footer"><span>Across all active planting records</span><span class="goal-chip">Demo target</span></div>
+          </article>
+          <article class="panel activity-panel">
+            <div class="panel-heading">
+              <div><p class="eyebrow dashboard-panel-label">FIELD LOG</p><h2>Recent activity</h2></div>
+              <span class="activity-session-label">Sample + this session</span>
+            </div>
+            <ol class="activity-feed" id="activityFeed" aria-label="Recent planting and inspection activity"></ol>
+          </article>
+        </div>
         <article class="panel table-panel"><div class="panel-heading"><div><h2>Recent planting activities</h2><p>Latest planting records across the program</p></div><button class="text-button" data-nav="records">All records <span>→</span></button></div><div class="table-scroll"><table><thead><tr><th>Planting date</th><th>Species</th><th>Location</th><th>Year batch</th><th>Planted</th><th>Living</th><th>Status</th></tr></thead><tbody id="recentRows"></tbody></table></div></article>
       </section>
 
-      <section class="page" id="page-records"><div class="page-heading"><div><p class="eyebrow">TREE PLANTING MANAGEMENT / RECORDS</p><h1>Planting records</h1><p class="page-intro">Maintain each planting batch, its species, site, and current status.</p></div><button class="button button-primary" data-action="new-record"><svg><use href="#i-plus"/></svg> Add planting</button></div><article class="panel table-panel full-panel"><div class="panel-heading table-toolbar"><div><h2>Planting register</h2><p id="recordSummary">All current planting records</p></div><label class="search-box"><svg><use href="#i-search"/></svg><input id="recordSearch" type="search" placeholder="Search species or location"></label></div><div class="table-scroll"><table><thead><tr><th>Planting date</th><th>Species</th><th>Location</th><th>Year</th><th>Planted</th><th>Alive</th><th>Dead</th><th>Replaced</th><th></th></tr></thead><tbody id="recordRows"></tbody></table></div></article></section>
+      <section class="page" id="page-records"><div class="page-heading"><div><p class="eyebrow">TREE PLANTING MANAGEMENT / RECORDS</p><h1>Planting records</h1><p class="page-intro">Maintain each planting batch, its species, site, and current status.</p></div><button class="button button-primary" data-action="new-record"><svg><use href="#i-plus"/></svg> Add planting</button></div><article class="panel table-panel full-panel"><div class="panel-heading table-toolbar"><div><h2>Planting register</h2><p id="recordSummary">All current planting records</p></div><div class="record-tools"><label class="search-box"><svg><use href="#i-search"/></svg><input id="recordSearch" type="search" placeholder="Search species, location, or year"></label><label class="record-sort"><span>Sort by</span><select id="recordSort"><option value="plantedOn">Planting date</option><option value="species">Species</option><option value="location">Location</option><option value="year">Year</option><option value="quantity">Planted</option><option value="alive">Alive</option><option value="dead">Dead</option><option value="replaced">Replaced</option></select></label></div></div><div class="table-scroll"><table id="recordsTable"><thead><tr><th scope="col" data-sort-header="plantedOn"><button type="button" class="sort-button" data-sort-records="plantedOn">Planting date<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="species"><button type="button" class="sort-button" data-sort-records="species">Species<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="location"><button type="button" class="sort-button" data-sort-records="location">Location<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="year"><button type="button" class="sort-button" data-sort-records="year">Year<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="quantity"><button type="button" class="sort-button" data-sort-records="quantity">Planted<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="alive"><button type="button" class="sort-button" data-sort-records="alive">Alive<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="dead"><button type="button" class="sort-button" data-sort-records="dead">Dead<span aria-hidden="true">↕</span></button></th><th scope="col" data-sort-header="replaced"><button type="button" class="sort-button" data-sort-records="replaced">Replaced<span aria-hidden="true">↕</span></button></th><th scope="col">Actions</th></tr></thead><tbody id="recordRows"></tbody></table></div></article></section>
 
       <section class="page" id="page-locations"><div class="page-heading"><div><p class="eyebrow">TREE PLANTING MANAGEMENT / FIELD SITES</p><h1>Planting locations</h1><p class="page-intro">Browse program sites and their geographic details.</p></div><button class="button button-primary" data-action="new-location"><svg><use href="#i-plus"/></svg> Add location</button></div><div class="location-layout"><article class="panel map-panel"><div class="panel-heading"><div><h2>Site map</h2><p>Planting sites with available coordinates</p></div></div><div id="siteMap"><div class="map-placeholder">Loading map preview...</div></div></article><article class="panel site-list-panel"><div class="panel-heading"><div><h2>Registered sites</h2><p id="siteCountLabel"></p></div></div><div id="siteList" class="site-list"></div></article></div></section>
 
@@ -93,6 +156,6 @@
   <div class="modal-backdrop" id="modalBackdrop" hidden><section class="modal" role="dialog" aria-modal="true" aria-labelledby="modalTitle"><div class="modal-header"><div><p class="eyebrow" id="modalEyebrow">WORKSPACE</p><h2 id="modalTitle">Add item</h2></div><button class="icon-button" id="closeModal" aria-label="Close dialog"><svg><use href="#i-close"/></svg></button></div><form id="modalForm"><div class="modal-fields" id="modalFields"></div><div class="modal-footer"><button type="button" class="button button-quiet" id="cancelModal">Cancel</button><button type="submit" class="button button-primary">Save changes</button></div></form></section></div>
   <div class="toast" id="toast" role="status" aria-live="polite"></div>
   <script src="https://unpkg.com/leaflet@1.9.4/dist/leaflet.js" integrity="sha256-20nQCchB9co0qIjJZRGuk2/Z9VM+kNiyxNV1lvTlZBo=" crossorigin=""></script>
-  <script src="/app.js" defer></script>
+  <script src="/app.js?v=6" defer></script>
 </body>
 </html>
