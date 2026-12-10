@@ -383,4 +383,35 @@ function initialize() {
   renderAll();
 }
 
+const enlargedFontElements = new WeakSet();
+
+function increaseFontSizes(root) {
+  const elements = root instanceof HTMLElement
+    ? [root, ...root.querySelectorAll("*")]
+    : [...root.querySelectorAll("*")];
+  const originalSizes = elements.map(element => ({
+    element,
+    fontSize: parseFloat(getComputedStyle(element).fontSize)
+  }));
+
+  originalSizes.forEach(({ element, fontSize }) => {
+    if (element instanceof HTMLElement && !enlargedFontElements.has(element) && Number.isFinite(fontSize)) {
+      enlargedFontElements.add(element);
+      element.style.fontSize = `${fontSize + 2}px`;
+    }
+  });
+}
+
+increaseFontSizes(document.body);
+
+const fontSizeObserver = new MutationObserver(mutations => {
+  mutations.forEach(mutation => {
+    mutation.addedNodes.forEach(node => {
+      if (node instanceof HTMLElement) increaseFontSizes(node);
+    });
+  });
+});
+
+fontSizeObserver.observe(document.body, { childList: true, subtree: true });
+
 initialize();
