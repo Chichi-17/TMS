@@ -31,6 +31,8 @@ const state = {
   modal: null,
   map: null,
   markers: null,
+  locationPickerMap: null,
+  locationPickerMarker: null,
   nextId: 20,
   toastTimer: null
 };
@@ -41,6 +43,10 @@ const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character =>
 const number = value => new Intl.NumberFormat().format(Number(value || 0));
 const speciesById = id => state.species.find(item => item.id === Number(id));
 const locationById = id => state.locations.find(item => item.id === Number(id));
+const hasCoordinates = location => location.latitude !== null && location.latitude !== undefined && location.latitude !== ""
+  && location.longitude !== null && location.longitude !== undefined && location.longitude !== ""
+  && Number.isFinite(Number(location.latitude)) && Number(location.latitude) >= -90 && Number(location.latitude) <= 90
+  && Number.isFinite(Number(location.longitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180;
 const living = record => Number(record.alive) + Number(record.replaced);
 const activeRecords = () => state.records.filter(record => !record.archived);
 
@@ -255,7 +261,8 @@ function renderLocations() {
   $("#siteCountLabel").textContent = `${locations.length} registered planting sites`;
   $("#siteList").innerHTML = locations.map(location => {
     const planted = activeRecords().filter(record => record.locationId === location.id).reduce((total, record) => total + Number(record.quantity), 0);
-    return `<div class="site-item"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(`${location.barangay}, ${location.municipality}`)} · ${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}</small></span><span class="site-trees">${number(planted)} trees</span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive location" aria-label="Archive location" data-archive-location="${location.id}"><svg><use href="#i-archive"/></svg></button></span></div>`;
+    const coordinates = hasCoordinates(location) ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : "Coordinates not set";
+    return `<div class="site-item"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(`${location.barangay}, ${location.municipality}`)} · ${coordinates}</small></span><span class="site-trees">${number(planted)} trees</span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive location" aria-label="Archive location" data-archive-location="${location.id}"><svg><use href="#i-archive"/></svg></button></span></div>`;
   }).join("") || `<div class="empty-state">No locations registered.</div>`;
   renderMap();
 }
@@ -266,6 +273,16 @@ function renderMap() {
     element.innerHTML = `<div class="map-placeholder">Map preview needs an internet connection. Coordinates remain available in the site list.</div>`;
     return;
   }
+  const sites = state.locations.filter(item => !item.archived && hasCoordinates(item));
+  if (!sites.length) {
+    if (state.map) {
+      state.map.remove();
+      state.map = null;
+      state.markers = null;
+    }
+    element.innerHTML = `<div class="map-placeholder">No site coordinates yet. Add a pin on the map when creating or editing a location.</div>`;
+    return;
+  }
   if (!state.map) {
     element.innerHTML = "";
     state.map = L.map(element, { scrollWheelZoom: false }).setView([14.2, 121.4], 6);
@@ -273,14 +290,120 @@ function renderMap() {
     state.markers = L.featureGroup().addTo(state.map);
   }
   state.markers.clearLayers();
-  const sites = state.locations.filter(item => !item.archived);
   for (const site of sites) {
-    const marker = L.marker([site.latitude, site.longitude]);
+    const marker = L.marker([Number(site.latitude), Number(site.longitude)]);
     marker.bindPopup(`<strong>${escapeHtml(site.siteName)}</strong><br>${escapeHtml(`${site.barangay}, ${site.municipality}`)}`);
     state.markers.addLayer(marker);
   }
   if (sites.length) state.map.fitBounds(state.markers.getBounds().pad(.18), { maxZoom: 12 });
   setTimeout(() => state.map.invalidateSize(), 60);
+}
+
+function closeLocationPickerMap() {
+  if (state.locationPickerMap) state.locationPickerMap.remove();
+  state.locationPickerMap = null;
+  state.locationPickerMarker = null;
+}
+
+function showLocationPickerStatus(message, error = false) {
+  const status = $("#locationPickerStatus");
+  if (!status) return;
+  status.textContent = message;
+  status.classList.toggle("error", error);
+}
+
+function setLocationPickerCoordinates(latitude, longitude, centerMap = true) {
+  const latitudeField = $('#modalFields [name="latitude"]');
+  const longitudeField = $('#modalFields [name="longitude"]');
+  if (!latitudeField || !longitudeField) return;
+
+  latitudeField.value = latitude.toFixed(6);
+  longitudeField.value = longitude.toFixed(6);
+  if (state.locationPickerMap) {
+    const coordinates = [latitude, longitude];
+    if (!state.locationPickerMarker) state.locationPickerMarker = L.marker(coordinates).addTo(state.locationPickerMap);
+    else state.locationPickerMarker.setLatLng(coordinates);
+    if (centerMap) state.locationPickerMap.setView(coordinates, Math.max(state.locationPickerMap.getZoom(), 14));
+  }
+  showLocationPickerStatus(`Selected coordinates: ${latitude.toFixed(6)}, ${longitude.toFixed(6)}.`);
+}
+
+function updateLocationPickerFromInputs() {
+  const latitude = $('#modalFields [name="latitude"]')?.value.trim();
+  const longitude = $('#modalFields [name="longitude"]')?.value.trim();
+  if (!latitude && !longitude) {
+    state.locationPickerMarker?.remove();
+    state.locationPickerMarker = null;
+    showLocationPickerStatus("Click the map to place a pin, use your location, or enter both coordinates.");
+    return;
+  }
+  if (!latitude || !longitude || !hasCoordinates({ latitude, longitude })) {
+    state.locationPickerMarker?.remove();
+    state.locationPickerMarker = null;
+    showLocationPickerStatus("Enter a valid latitude and longitude, or choose a point on the map.", true);
+    return;
+  }
+  setLocationPickerCoordinates(Number(latitude), Number(longitude));
+}
+
+function initializeLocationPicker(item) {
+  const mapElement = $("#locationPickerMap");
+  if (!window.L) {
+    mapElement.hidden = true;
+    showLocationPickerStatus("The map needs an internet connection. You can still enter coordinates or use your location.");
+    return;
+  }
+
+  const hasSavedCoordinates = hasCoordinates(item || {});
+  const center = hasSavedCoordinates
+    ? [Number(item.latitude), Number(item.longitude)]
+    : state.map ? state.map.getCenter() : [14.2, 121.4];
+  const zoom = hasSavedCoordinates ? 14 : state.map ? state.map.getZoom() : 6;
+
+  state.locationPickerMap = L.map(mapElement, { scrollWheelZoom: false }).setView(center, zoom);
+  L.tileLayer("https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png", {
+    maxZoom: 18,
+    attribution: "&copy; OpenStreetMap contributors"
+  }).addTo(state.locationPickerMap);
+
+  if (hasSavedCoordinates) {
+    state.locationPickerMarker = L.marker(center).addTo(state.locationPickerMap);
+    showLocationPickerStatus(`Selected coordinates: ${Number(item.latitude).toFixed(6)}, ${Number(item.longitude).toFixed(6)}.`);
+  }
+  state.locationPickerMap.on("click", event => setLocationPickerCoordinates(event.latlng.lat, event.latlng.lng));
+  setTimeout(() => {
+    if (state.locationPickerMap) state.locationPickerMap.invalidateSize();
+  }, 60);
+}
+
+function useCurrentLocation() {
+  const button = $("#useCurrentLocation");
+  const requestedModal = state.modal;
+  if (!navigator.geolocation) {
+    showLocationPickerStatus("Location access is unavailable in this browser. Choose a map pin or enter coordinates.", true);
+    return;
+  }
+
+  button.disabled = true;
+  button.textContent = "Finding location...";
+  showLocationPickerStatus("Requesting your location. Your browser may ask for permission.");
+
+  navigator.geolocation.getCurrentPosition(position => {
+    if (state.modal !== requestedModal) return;
+    button.disabled = false;
+    button.textContent = "Use my location";
+    setLocationPickerCoordinates(position.coords.latitude, position.coords.longitude);
+  }, error => {
+    if (state.modal !== requestedModal) return;
+    button.disabled = false;
+    button.textContent = "Use my location";
+    const message = error.code === 1
+      ? "Location permission was denied. Choose a map pin or enter coordinates instead."
+      : error.code === 3
+        ? "Location lookup timed out. Try again or choose a map pin."
+        : "Your location couldn't be determined. Choose a map pin or enter coordinates instead.";
+    showLocationPickerStatus(message, true);
+  }, { enableHighAccuracy: true, timeout: 15000, maximumAge: 60000 });
 }
 
 function renderSpecies() {
@@ -394,6 +517,7 @@ function clearFieldError(control) {
 }
 
 function openModal(kind, item = null) {
+  closeLocationPickerMap();
   state.modal = { kind, item };
   const fields = $("#modalFields");
   const today = new Date().toISOString().slice(0, 10);
@@ -404,7 +528,7 @@ function openModal(kind, item = null) {
   } else if (kind === "location") {
     $("#modalTitle").textContent = item ? "Edit planting location" : "Add planting location";
     $("#modalEyebrow").textContent = "FIELD SITES";
-    fields.innerHTML = field("Site name", "siteName", "text", item?.siteName || "") + field("Barangay", "barangay", "text", item?.barangay || "") + field("Municipality", "municipality", "text", item?.municipality || "") + field("Latitude", "latitude", "number", item?.latitude ?? "", { required: false, min: -90, max: 90, step: "any", placeholder: "e.g. 14.5995" }) + field("Longitude", "longitude", "number", item?.longitude ?? "", { required: false, min: -180, max: 180, step: "any", placeholder: "e.g. 120.9842" });
+    fields.innerHTML = field("Site name", "siteName", "text", item?.siteName || "") + field("Barangay", "barangay", "text", item?.barangay || "") + field("Municipality", "municipality", "text", item?.municipality || "") + `<div class="location-picker field-wide"><div class="location-picker-copy"><strong>Choose the site location</strong><p>Click the map to place a pin, or use your current location. Your browser will ask before sharing it. You can also enter coordinates below.</p></div><button type="button" class="button button-outline" id="useCurrentLocation">Use my location</button><p class="location-picker-status" id="locationPickerStatus" role="status">No pin selected yet.</p><div class="location-picker-map" id="locationPickerMap" aria-label="Map picker. Click to set the planting site location."></div></div>` + field("Latitude", "latitude", "number", item?.latitude ?? "", { required: false, min: -90, max: 90, step: "any", placeholder: "e.g. 14.5995" }) + field("Longitude", "longitude", "number", item?.longitude ?? "", { required: false, min: -180, max: 180, step: "any", placeholder: "e.g. 120.9842" });
   } else if (kind === "species") {
     $("#modalTitle").textContent = item ? "Edit tree species" : "Add tree species";
     $("#modalEyebrow").textContent = "SPECIES CATALOG";
@@ -421,10 +545,12 @@ function openModal(kind, item = null) {
     fields.innerHTML = field("Current status", "fromStatus", "select", choices[0]?.value, { choices }) + field("New status", "toStatus", "select", "dead", { choices: ["alive", "dead", "replaced"].map(status => ({ value: status, label: `${status[0].toUpperCase()}${status.slice(1)}` })) }) + field("Number of trees", "quantity", "number", 1, { min: 1, max: record.quantity }) + field("Observation", "notes", "textarea", "", { required: false, wide: true });
   }
   $("#modalBackdrop").hidden = false;
+  if (kind === "location") initializeLocationPicker(item);
   $("#modalFields input, #modalFields select")?.focus();
 }
 
 function closeModal() {
+  closeLocationPickerMap();
   $("#modalBackdrop").hidden = true;
   $("#modalForm").reset();
   state.modal = null;
@@ -458,8 +584,9 @@ function saveModal(event) {
     } else state.records.push({ id: state.nextId++, ...value, alive: value.quantity, dead: 0, replaced: 0, notes: value.notes || "" });
   }
   if (kind === "location") {
-    value.latitude = value.latitude ?? 14.2;
-    value.longitude = value.longitude ?? 121.4;
+    if ((value.latitude === null) !== (value.longitude === null)) {
+      return showFieldError("latitude", "Enter both coordinates, or clear both and choose a pin on the map.");
+    }
     if (item) Object.assign(item, value); else state.locations.push({ id: state.nextId++, ...value });
   }
   if (kind === "species") {
@@ -512,7 +639,13 @@ function bindEvents() {
   $("#filterLocation").addEventListener("change", event => { state.filters.locationId = event.target.value; renderAll(); });
   $("#recordSearch").addEventListener("input", renderRecords);
   $("#modalFields").addEventListener("input", event => clearFieldError(event.target));
-  $("#modalFields").addEventListener("change", event => clearFieldError(event.target));
+  $("#modalFields").addEventListener("change", event => {
+    clearFieldError(event.target);
+    if (["latitude", "longitude"].includes(event.target.name)) updateLocationPickerFromInputs();
+  });
+  $("#modalFields").addEventListener("click", event => {
+    if (event.target.closest("#useCurrentLocation")) useCurrentLocation();
+  });
   $("#modalFields").addEventListener("invalid", event => {
     if (event.target.name) showFieldError(event.target.name, event.target.validationMessage);
   }, true);

@@ -19,7 +19,7 @@ TreePlantingManagementSystem/
 
 - Dashboard KPIs, planting-year chart, location distribution with a leading-site spotlight, sample 2,000-tree goal tracker, and activity feed
 - Planting records with sample add, edit, archive, and search interactions
-- Planting locations with barangay details, coordinates, and a map preview
+- Planting locations with barangay details, a map preview, and a map/GPS coordinate picker
 - Tree species catalog
 - Planting-year batch summary
 - Alive, dead, and replaced status counts with a sample status-update workflow
@@ -28,6 +28,8 @@ TreePlantingManagementSystem/
 - Settings screen
 
 The dashboard uses seeded demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Its sample program goal and activity feed update when planting or inspection changes are made in the current browser session; they reset on refresh and are not shared across users. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. PDF/Excel/CSV controls are intentionally presentation placeholders.
+
+When adding or editing a planting location, choose coordinates by placing a pin on the map, entering them manually, or explicitly requesting the browser's current location. The browser asks for permission before sharing a location. Map tiles require an internet connection.
 
 ## Run in Visual Studio
 

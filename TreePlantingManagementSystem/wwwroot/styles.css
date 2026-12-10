@@ -155,7 +155,7 @@ tbody tr:hover { background: #fbfdfb; }
 .map-placeholder { display: grid; height: 100%; place-items: center; color: #77887b; font-size: 10px; text-align: center; }
 .leaflet-container { font-family: "DM Sans", sans-serif; }
 .site-list { display: grid; gap: 0; margin-top: 7px; }
-.site-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 11px 0; border-bottom: 1px solid #edf1ec; }
+.site-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto auto; align-items: center; gap: 9px; padding: 11px 0; border-bottom: 1px solid #edf1ec; }
 .site-pin { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 6px; color: #428449; background: #edf6ec; }
 .site-pin svg { width: 14px; height: 14px; }
 .site-details strong, .site-details small { display: block; }
@@ -237,6 +237,14 @@ tbody tr:hover { background: #fbfdfb; }
 .icon-button:hover { color: var(--forest); background: #f5faf4; }
 .icon-button svg { width: 15px; height: 15px; }
 .modal-fields { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; padding: 17px 19px; }
+.location-picker { display: grid; grid-column: 1 / -1; gap: 9px; }
+.location-picker-copy strong { color: #435248; font-size: 14px; }
+.location-picker-copy p { margin: 4px 0 0; color: #77837a; font-size: 13px; line-height: 1.5; }
+.location-picker > .button { justify-self: start; min-height: 40px; }
+.location-picker-status { margin: 0; color: #68796d; font-size: 13px; line-height: 1.4; }
+.location-picker-status.error { color: #963d38; }
+.location-picker-map { height: 210px; overflow: hidden; border: 1px solid #e2e9e1; border-radius: 5px; background: #edf3eb; }
+.location-picker-map[hidden] { display: none; }
 .modal-footer { display: flex; justify-content: flex-end; gap: 8px; padding: 12px 19px 16px; border-top: 1px solid #edf1ec; }
 .toast { position: fixed; right: 22px; bottom: 20px; z-index: 70; max-width: min(350px, calc(100vw - 32px)); padding: 11px 14px; border: 1px solid #d5e7d2; border-radius: 5px; color: #244c2b; background: #f4fbf2; box-shadow: var(--shadow); font-size: 10px; opacity: 0; pointer-events: none; transform: translateY(8px); transition: opacity .2s ease, transform .2s ease; }
 .toast.show { opacity: 1; transform: translateY(0); }
