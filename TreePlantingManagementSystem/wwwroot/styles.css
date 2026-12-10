@@ -155,9 +155,12 @@ tbody tr:hover { background: #fbfdfb; }
 .map-placeholder { display: grid; height: 100%; place-items: center; color: #77887b; font-size: 10px; text-align: center; }
 .leaflet-container { font-family: "DM Sans", sans-serif; }
 .site-list { display: grid; gap: 0; margin-top: 7px; }
-.site-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: center; gap: 9px; padding: 11px 0; border-bottom: 1px solid #edf1ec; }
+.site-item { display: grid; grid-template-columns: 28px minmax(0, 1fr) auto; align-items: start; gap: 9px; padding: 11px 0 9px; border-bottom: 1px solid #edf1ec; }
+.site-controls { display: grid; width: 27px; justify-items: start; align-content: start; gap: 7px; }
+.site-controls .row-actions { display: flex; width: 27px; flex-direction: column; align-items: flex-start; justify-content: flex-start; gap: 5px; }
 .site-pin { display: grid; width: 27px; height: 27px; place-items: center; border-radius: 6px; color: #428449; background: #edf6ec; }
 .site-pin svg { width: 14px; height: 14px; }
+.site-content { min-width: 0; }
 .site-details strong, .site-details small { display: block; }
 .site-details strong { color: #334138; font-size: 9px; font-weight: 600; }
 .site-details small { margin-top: 3px; color: #89948b; font-size: 8px; }

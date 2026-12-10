@@ -6,9 +6,9 @@ const state = {
     { id: 4, plantedOn: "2025-03-22", year: 2025, locationId: 1, speciesId: 1, quantity: 420, alive: 390, dead: 30, replaced: 0, notes: "School grounds and nearby trail" }
   ],
   locations: [
-    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay AV", municipality: "San Isidro", latitude: 14.5995, longitude: 120.9842 },
-    { id: 2, siteName: "East Ridge Watershed", barangay: "Barangay B", municipality: "San Isidro", latitude: 15.1450, longitude: 120.5887 },
-    { id: 3, siteName: "Community Greenbelt", barangay: "Barangay C", municipality: "Santa Elena", latitude: 13.6218, longitude: 123.1948 }
+    { id: 1, siteName: "Riverside Reforestation", barangay: "Brgy Cansuso", municipality: "San Isidro", latitude: 14.5995, longitude: 120.9842 },
+    { id: 2, siteName: "East Ridge Watershed", barangay: "Brgy Sumucab", municipality: "San Isidro", latitude: 15.1450, longitude: 120.5887 },
+    { id: 3, siteName: "Community Greenbelt", barangay: "Brgy Caliraya", municipality: "Santa Elena", latitude: 13.6218, longitude: 123.1948 }
   ],
   species: [
     { id: 1, name: "Narra", scientificName: "Pterocarpus indicus", description: "Native hardwood suited to lowland restoration and community planting." },
@@ -134,7 +134,7 @@ function renderLocations() {
   $("#siteCountLabel").textContent = `${locations.length} registered planting sites`;
   $("#siteList").innerHTML = locations.map(location => {
     const planted = activeRecords().filter(record => record.locationId === location.id).reduce((total, record) => total + Number(record.quantity), 0);
-    return `<div class="site-item"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(`${location.barangay}, ${location.municipality}`)} · ${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}</small></span><span class="site-trees">${number(planted)} trees</span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive location" aria-label="Archive location" data-archive-location="${location.id}"><svg><use href="#i-archive"/></svg></button></span></div>`;
+    return `<div class="site-item"><span class="site-controls"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive location" aria-label="Archive location" data-archive-location="${location.id}"><svg><use href="#i-archive"/></svg></button></span></span><span class="site-content"><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(`${location.barangay}, ${location.municipality}`)} · ${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}</small></span></span><span class="site-trees">${number(planted)} trees</span></div>`;
   }).join("") || `<div class="empty-state">No locations registered.</div>`;
   renderMap();
 }
