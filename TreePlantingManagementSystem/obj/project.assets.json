@@ -8,19 +8,24 @@
     "net10.0": []
   },
   "packageFolders": {
-    "C:\\Users\\Angelo\\.nuget\\packages\\": {}
+    "C:\\Users\\Omar Sarmiento\\.nuget\\packages\\": {},
+    "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages": {}
   },
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "C:\\Users\\Angelo\\Tms\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
+      "projectUniqueName": "C:\\Users\\Omar Sarmiento\\TMS\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
       "projectName": "TreePlantingManagementSystem",
-      "projectPath": "C:\\Users\\Angelo\\Tms\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
-      "packagesPath": "C:\\Users\\Angelo\\.nuget\\packages\\",
-      "outputPath": "C:\\Users\\Angelo\\Tms\\TMS\\TreePlantingManagementSystem\\obj\\",
+      "projectPath": "C:\\Users\\Omar Sarmiento\\TMS\\TMS\\TreePlantingManagementSystem\\TreePlantingManagementSystem.csproj",
+      "packagesPath": "C:\\Users\\Omar Sarmiento\\.nuget\\packages\\",
+      "outputPath": "C:\\Users\\Omar Sarmiento\\TMS\\TMS\\TreePlantingManagementSystem\\obj\\",
       "projectStyle": "PackageReference",
+      "fallbackFolders": [
+        "C:\\Program Files (x86)\\Microsoft Visual Studio\\Shared\\NuGetPackages"
+      ],
       "configFilePaths": [
-        "C:\\Users\\Angelo\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Users\\Omar Sarmiento\\AppData\\Roaming\\NuGet\\NuGet.Config",
+        "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.FallbackLocation.config",
         "C:\\Program Files (x86)\\NuGet\\Config\\Microsoft.VisualStudio.Offline.config"
       ],
       "originalTargetFrameworks": [
