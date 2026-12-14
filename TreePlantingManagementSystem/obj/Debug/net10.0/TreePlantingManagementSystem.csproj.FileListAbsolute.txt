@@ -96,3 +96,36 @@ C:\Users\Omar Sarmiento\TMS\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\r
 C:\Users\Omar Sarmiento\TMS\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\prrb0hrgsd-{0}-t47dqrl8qe-t47dqrl8qe.gz
 C:\Users\Omar Sarmiento\TMS\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\bjqyfb9vx7-{0}-1af9q6m0ts-1af9q6m0ts.gz
 C:\Users\Omar Sarmiento\TMS\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\aga51l2edu-{0}-wnefk3pwwb-wnefk3pwwb.gz
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\appsettings.Development.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\appsettings.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.staticwebassets.runtime.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.staticwebassets.endpoints.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.exe
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.deps.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.runtimeconfig.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.dll
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\bin\Debug\net10.0\TreePlantingManagementSystem.pdb
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\rpswa.dswa.cache.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.GeneratedMSBuildEditorConfig.editorconfig
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.AssemblyInfoInputs.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.AssemblyInfo.cs
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.csproj.CoreCompileInputs.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.MvcApplicationPartsAssemblyInfo.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.sourcelink.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\rjimswa.dswa.cache.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\rjsmrazor.dswa.cache.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\rjsmcshtml.dswa.cache.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\scopedcss\bundle\TreePlantingManagementSystem.styles.css
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\prrb0hrgsd-{0}-c90suk5nma-c90suk5nma.gz
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\bjqyfb9vx7-{0}-0pqc6c2ib4-0pqc6c2ib4.gz
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\compressed\aga51l2edu-{0}-0zlgmclhno-0zlgmclhno.gz
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\staticwebassets.build.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\staticwebassets.build.json.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\staticwebassets.development.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\staticwebassets.build.endpoints.json
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\swae.build.ex.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.dll
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\refint\TreePlantingManagementSystem.dll
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.pdb
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\TreePlantingManagementSystem.genruntimeconfig.cache
+C:\Users\Angelo\Tms\TMS\TreePlantingManagementSystem\obj\Debug\net10.0\ref\TreePlantingManagementSystem.dll
