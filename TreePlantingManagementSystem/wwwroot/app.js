@@ -6,9 +6,9 @@ const state = {
     { id: 4, plantedOn: "2025-03-22", year: 2025, locationId: 1, speciesId: 1, quantity: 420, alive: 390, dead: 30, replaced: 0, notes: "School grounds and nearby trail" }
   ],
   locations: [
-    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay AV", municipality: "San Isidro", latitude: 14.5995, longitude: 120.9842 },
-    { id: 2, siteName: "East Ridge Watershed", barangay: "Barangay B", municipality: "San Isidro", latitude: 15.1450, longitude: 120.5887 },
-    { id: 3, siteName: "Community Greenbelt", barangay: "Barangay C", municipality: "Santa Elena", latitude: 13.6218, longitude: 123.1948 }
+    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay Cansuso", municipality: "Cavinti", regionCode: "0400000000", region: "Region IV-A (CALABARZON)", provinceCode: "0403400000", province: "Laguna", cityMunicipalityCode: "0403407000", barangayCode: "0403407005", latitude: 14.5995, longitude: 120.9842 },
+    { id: 2, siteName: "East Ridge Watershed", barangay: "Barangay Sumucab", municipality: "Cavinti", regionCode: "0400000000", region: "Region IV-A (CALABARZON)", provinceCode: "0403400000", province: "Laguna", cityMunicipalityCode: "0403407000", barangayCode: "0403407018", latitude: 15.1450, longitude: 120.5887 },
+    { id: 3, siteName: "Community Greenbelt", barangay: "Barangay Deizmo", municipality: "", latitude: 13.6218, longitude: 123.1948 }
   ],
   species: [
     { id: 1, name: "Narra", scientificName: "Pterocarpus indicus", description: "Native hardwood suited to lowland restoration and community planting." },
@@ -39,6 +39,29 @@ const state = {
 
 const $ = (selector, root = document) => root.querySelector(selector);
 const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
+const directLocalitiesCode = "__direct_localities__";
+let psgcDirectory = null;
+let psgcDirectoryPromise = null;
+
+function loadPsgcDirectory() {
+  if (!psgcDirectoryPromise) {
+    psgcDirectoryPromise = fetch("/data/psgc.json")
+      .then(response => {
+        if (!response.ok) throw new Error(`PSGC data request failed with status ${response.status}.`);
+        return response.json();
+      })
+      .then(data => {
+        if (!Array.isArray(data.regions) || !data.regions.length) throw new Error("PSGC data has no regions.");
+        psgcDirectory = data;
+        return data;
+      })
+      .catch(error => {
+        psgcDirectoryPromise = null;
+        throw error;
+      });
+  }
+  return psgcDirectoryPromise;
+}
 const escapeHtml = value => String(value ?? "").replace(/[&<>"']/g, character => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[character]);
 const number = value => new Intl.NumberFormat().format(Number(value || 0));
 const speciesById = id => state.species.find(item => item.id === Number(id));
@@ -48,7 +71,7 @@ const hasCoordinates = location => location.latitude !== null && location.latitu
   && Number.isFinite(Number(location.latitude)) && Number(location.latitude) >= -90 && Number(location.latitude) <= 90
   && Number.isFinite(Number(location.longitude)) && Number(location.longitude) >= -180 && Number(location.longitude) <= 180;
 const living = record => Number(record.alive) + Number(record.replaced);
-const activeRecords = () => state.records.filter(record => !record.archived);
+const activeRecords = () => state.records;
 
 function addActivity(type, title, detail) {
   state.activity.unshift({ type, title, detail, occurredAt: new Date().toISOString() });
@@ -85,7 +108,7 @@ function renderFilters() {
   const yearSelect = $("#filterYear");
   const locationSelect = $("#filterLocation");
   yearSelect.innerHTML = `<option value="">All years</option>${years.map(year => `<option value="${year}">${year}</option>`).join("")}`;
-  locationSelect.innerHTML = `<option value="">All locations</option>${state.locations.filter(item => !item.archived).map(item => `<option value="${item.id}">${escapeHtml(`${item.siteName} · ${item.barangay}`)}</option>`).join("")}`;
+  locationSelect.innerHTML = `<option value="">All locations</option>${state.locations.map(item => `<option value="${item.id}">${escapeHtml(`${item.siteName} · ${item.barangay}`)}</option>`).join("")}`;
   yearSelect.value = state.filters.year;
   locationSelect.value = state.filters.locationId;
 }
@@ -129,7 +152,7 @@ function renderDashboard() {
     : "";
   $("#yearChart").innerHTML = yearData.length ? yearData.map(row => `<div class="year-bar-group" title="${row.year}: ${number(row.living)} living of ${number(row.planted)} planted"><div class="year-bar" style="height:${Math.max(2, row.planted / chartMax * 100)}%"><span class="bar-value">${number(row.planted)}</span></div><div class="year-bar living" style="height:${Math.max(2, row.living / chartMax * 100)}%"></div><label>${row.year}</label></div>`).join("") : `<div class="empty-state">No records match these filters.</div>`;
 
-  const locationData = state.locations.filter(item => !item.archived).map(location => {
+  const locationData = state.locations.map(location => {
     const siteRecords = records.filter(record => Number(record.locationId) === location.id);
     return {
       location,
@@ -141,7 +164,7 @@ function renderDashboard() {
   $("#locationBars").innerHTML = locationData.length ? locationData.map(item => `<div class="location-row"><span class="location-name" title="${escapeHtml(item.location.siteName)}">${escapeHtml(item.location.siteName)}</span><div class="bar-track"><div class="bar-fill" style="width:${Math.max(item.planted ? 3 : 0, item.planted / maxLocation * 100)}%"></div></div><span class="location-count">${number(item.planted)}</span></div>`).join("") : `<div class="empty-state">No location data.</div>`;
   const leadingSite = locationData.find(item => item.planted > 0);
   $("#locationSpotlight").innerHTML = leadingSite
-    ? `<span class="location-spotlight-icon" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><span class="location-spotlight-copy"><small>LEADING SITE</small><strong>${escapeHtml(leadingSite.location.siteName)}</strong><span>${escapeHtml(`${leadingSite.location.barangay}, ${leadingSite.location.municipality}`)}</span></span><span class="location-spotlight-stat"><strong>${number(leadingSite.planted)}</strong><small>planted</small></span><span class="location-spotlight-survival">${leadingSite.planted ? (leadingSite.living / leadingSite.planted * 100).toFixed(1) : "0.0"}% living</span>`
+    ? `<span class="location-spotlight-icon" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><span class="location-spotlight-copy"><small>LEADING SITE</small><strong>${escapeHtml(leadingSite.location.siteName)}</strong><span>${escapeHtml(leadingSite.location.barangay)}</span></span><span class="location-spotlight-stat"><strong>${number(leadingSite.planted)}</strong><small>planted</small></span><span class="location-spotlight-survival">${leadingSite.planted ? (leadingSite.living / leadingSite.planted * 100).toFixed(1) : "0.0"}% living</span>`
     : `<div class="location-spotlight-empty"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>No site activity matches these filters.</span></div>`;
   const latestNote = state.schedules
     .filter(item => item.status === "completed" && item.notes)
@@ -152,7 +175,7 @@ function renderDashboard() {
     ? `${formatDate(latestNote.date)} · ${locationById(latestNote.locationId)?.barangay || "All locations"}`
     : "";
   const recent = [...records].sort((a, b) => b.plantedOn.localeCompare(a.plantedOn)).slice(0, 6);
-  $("#recentRows").innerHTML = recent.length ? recent.map(record => `<tr><td>${formatDate(record.plantedOn)}</td><td>${escapeHtml(speciesById(record.speciesId)?.name || "Archived species")}</td><td>${escapeHtml(locationById(record.locationId)?.barangay || "Archived site")}</td><td>${record.year}</td><td>${number(record.quantity)}</td><td><span class="status-pill">${number(living(record))}</span></td><td><span class="status-tag">${record.dead ? "Monitoring" : "On track"}</span></td></tr>`).join("") : `<tr><td colspan="7" class="empty-cell">No planting records match the selected filters.</td></tr>`;
+  $("#recentRows").innerHTML = recent.length ? recent.map(record => `<tr><td>${formatDate(record.plantedOn)}</td><td>${escapeHtml(speciesById(record.speciesId)?.name || "Deleted species")}</td><td>${escapeHtml(locationById(record.locationId)?.barangay || "Deleted site")}</td><td>${record.year}</td><td>${number(record.quantity)}</td><td><span class="status-pill">${number(living(record))}</span></td><td><span class="status-tag">${record.dead ? "Monitoring" : "On track"}</span></td></tr>`).join("") : `<tr><td colspan="7" class="empty-cell">No planting records match the selected filters.</td></tr>`;
 }
 
 function renderActivity() {
@@ -162,7 +185,7 @@ function renderActivity() {
     location: "i-pin",
     species: "i-tree",
     status: "i-chart",
-    archive: "i-archive"
+    delete: "i-trash"
   };
   const entries = state.activity.slice(0, 4);
   $("#activityFeed").innerHTML = entries.length ? entries.map(entry => {
@@ -183,7 +206,7 @@ function trackSavedActivity(kind, item, value) {
     const record = item || state.records[state.records.length - 1];
     const species = speciesById(record.speciesId);
     const location = locationById(record.locationId);
-    addActivity("planting", `Planting record ${item ? "updated" : "added"}`, `${number(record.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Archived site"}`);
+    addActivity("planting", `Planting record ${item ? "updated" : "added"}`, `${number(record.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Deleted site"}`);
   } else if (kind === "location") {
     addActivity("location", `Planting location ${item ? "updated" : "added"}`, `${value.siteName} · ${value.barangay}`);
   } else if (kind === "species") {
@@ -201,10 +224,10 @@ function renderRecords() {
   const search = $("#recordSearch")?.value || "";
   const sortValues = {
     plantedOn: record => record.plantedOn,
-    species: record => speciesById(record.speciesId)?.name || "Archived species",
+    species: record => speciesById(record.speciesId)?.name || "Deleted species",
     location: record => {
       const location = locationById(record.locationId);
-      return `${location?.siteName || "Archived site"}, ${location?.barangay || ""}`;
+      return `${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`;
     },
     year: record => Number(record.year),
     quantity: record => Number(record.quantity),
@@ -234,7 +257,7 @@ function renderRecords() {
   $("#recordRows").innerHTML = rows.length ? rows.map(record => {
     const species = speciesById(record.speciesId);
     const location = locationById(record.locationId);
-    return `<tr><td data-label="Planting date"><span class="record-cell-label">Planting date</span>${formatDate(record.plantedOn)}</td><td data-label="Species"><span class="record-cell-label">Species</span>${escapeHtml(species?.name || "Archived species")}</td><td data-label="Location"><span class="record-cell-label">Location</span>${escapeHtml(`${location?.siteName || "Archived site"}, ${location?.barangay || ""}`)}</td><td data-label="Year"><span class="record-cell-label">Year</span>${record.year}</td><td data-label="Planted"><span class="record-cell-label">Planted</span>${number(record.quantity)}</td><td data-label="Alive"><span class="record-cell-label">Alive</span><span class="status-pill" aria-label="Alive trees: ${number(record.alive)}">${number(record.alive)}</span></td><td data-label="Dead"><span class="record-cell-label">Dead</span><span class="status-pill dead" aria-label="Dead trees: ${number(record.dead)}">${number(record.dead)}</span></td><td data-label="Replaced"><span class="record-cell-label">Replaced</span><span class="status-pill replaced" aria-label="Replaced trees: ${number(record.replaced)}">${number(record.replaced)}</span></td><td class="record-actions-cell" data-label="Actions"><div class="row-actions"><button class="mini-button" title="Edit record" aria-label="Edit record" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive record" aria-label="Archive record" data-archive-record="${record.id}"><svg><use href="#i-archive"/></svg></button></div></td></tr>`;
+    return `<tr><td data-label="Planting date"><span class="record-cell-label">Planting date</span>${formatDate(record.plantedOn)}</td><td data-label="Species"><span class="record-cell-label">Species</span>${escapeHtml(species?.name || "Deleted species")}</td><td data-label="Location"><span class="record-cell-label">Location</span>${escapeHtml(`${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`)}</td><td data-label="Year"><span class="record-cell-label">Year</span>${record.year}</td><td data-label="Planted"><span class="record-cell-label">Planted</span>${number(record.quantity)}</td><td data-label="Alive"><span class="record-cell-label">Alive</span><span class="status-pill" aria-label="Alive trees: ${number(record.alive)}">${number(record.alive)}</span></td><td data-label="Dead"><span class="record-cell-label">Dead</span><span class="status-pill dead" aria-label="Dead trees: ${number(record.dead)}">${number(record.dead)}</span></td><td data-label="Replaced"><span class="record-cell-label">Replaced</span><span class="status-pill replaced" aria-label="Replaced trees: ${number(record.replaced)}">${number(record.replaced)}</span></td><td class="record-actions-cell" data-label="Actions"><div class="row-actions"><button class="mini-button" title="Edit record" aria-label="Edit record" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete record" aria-label="Delete record" data-delete-record="${record.id}"><svg><use href="#i-trash"/></svg></button></div></td></tr>`;
   }).join("") : `<tr><td colspan="9" class="empty-cell">No matching records.</td></tr>`;
 }
 
@@ -257,12 +280,12 @@ function renderBatches() {
 }
 
 function renderLocations() {
-  const locations = state.locations.filter(item => !item.archived);
+  const locations = state.locations;
   $("#siteCountLabel").textContent = `${locations.length} registered planting sites`;
   $("#siteList").innerHTML = locations.map(location => {
     const planted = activeRecords().filter(record => record.locationId === location.id).reduce((total, record) => total + Number(record.quantity), 0);
     const coordinates = hasCoordinates(location) ? `${Number(location.latitude).toFixed(4)}, ${Number(location.longitude).toFixed(4)}` : "Coordinates not set";
-    return `<div class="site-item"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(`${location.barangay}, ${location.municipality}`)} · ${coordinates}</small></span><span class="site-trees">${number(planted)} trees</span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive location" aria-label="Archive location" data-archive-location="${location.id}"><svg><use href="#i-archive"/></svg></button></span></div>`;
+    return `<div class="site-item"><span class="site-pin"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(location.siteName)}</strong><small>${escapeHtml(location.barangay)} · ${coordinates}</small></span><span class="site-trees">${number(planted)} trees</span><span class="row-actions"><button class="mini-button" title="Edit location" aria-label="Edit location" data-edit-location="${location.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete location" aria-label="Delete location" data-delete-location="${location.id}"><svg><use href="#i-trash"/></svg></button></span></div>`;
   }).join("") || `<div class="empty-state">No locations registered.</div>`;
   renderMap();
 }
@@ -273,7 +296,7 @@ function renderMap() {
     element.innerHTML = `<div class="map-placeholder">Map preview needs an internet connection. Coordinates remain available in the site list.</div>`;
     return;
   }
-  const sites = state.locations.filter(item => !item.archived && hasCoordinates(item));
+  const sites = state.locations.filter(hasCoordinates);
   if (!sites.length) {
     if (state.map) {
       state.map.remove();
@@ -292,7 +315,7 @@ function renderMap() {
   state.markers.clearLayers();
   for (const site of sites) {
     const marker = L.marker([Number(site.latitude), Number(site.longitude)]);
-    marker.bindPopup(`<strong>${escapeHtml(site.siteName)}</strong><br>${escapeHtml(`${site.barangay}, ${site.municipality}`)}`);
+    marker.bindPopup(`<strong>${escapeHtml(site.siteName)}</strong><br>${escapeHtml(site.barangay)}`);
     state.markers.addLayer(marker);
   }
   if (sites.length) state.map.fitBounds(state.markers.getBounds().pad(.18), { maxZoom: 12 });
@@ -407,9 +430,9 @@ function useCurrentLocation() {
 }
 
 function renderSpecies() {
-  $("#speciesGrid").innerHTML = state.species.filter(item => !item.archived).map(item => {
+  $("#speciesGrid").innerHTML = state.species.map(item => {
     const planted = activeRecords().filter(record => record.speciesId === item.id).reduce((sum, record) => sum + Number(record.quantity), 0);
-    return `<article class="species-card"><div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span><div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Archive species" aria-label="Archive species" data-archive-species="${item.id}"><svg><use href="#i-archive"/></svg></button></div></div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div></article>`;
+    return `<article class="species-card"><div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span><div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete species" aria-label="Delete species" data-delete-species="${item.id}"><svg><use href="#i-trash"/></svg></button></div></div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div></article>`;
   }).join("") || `<article class="panel empty-state">No species in the catalog.</article>`;
 }
 
@@ -417,7 +440,7 @@ function renderStatus() {
   const records = activeRecords();
   const totals = records.reduce((sum, row) => ({ alive: sum.alive + Number(row.alive), dead: sum.dead + Number(row.dead), replaced: sum.replaced + Number(row.replaced) }), { alive: 0, dead: 0, replaced: 0 });
   $("#statusSummary").innerHTML = `<div class="status-card"><i class="status-count-mark"></i><span><strong>${number(totals.alive)}</strong><small>Alive trees</small></span></div><div class="status-card dead"><i class="status-count-mark"></i><span><strong>${number(totals.dead)}</strong><small>Dead trees</small></span></div><div class="status-card replaced"><i class="status-count-mark"></i><span><strong>${number(totals.replaced)}</strong><small>Replaced trees</small></span></div>`;
-  $("#statusRows").innerHTML = records.map(record => `<tr><td>${record.year} batch</td><td>${escapeHtml(speciesById(record.speciesId)?.name || "Archived species")}</td><td>${escapeHtml(locationById(record.locationId)?.siteName || "Archived site")}</td><td><span class="status-pill">${number(record.alive)}</span></td><td><span class="status-pill dead">${number(record.dead)}</span></td><td><span class="status-pill replaced">${number(record.replaced)}</span></td><td><button class="button button-outline" data-update-status="${record.id}">Update status</button></td></tr>`).join("");
+  $("#statusRows").innerHTML = records.map(record => `<tr><td>${record.year} batch</td><td>${escapeHtml(speciesById(record.speciesId)?.name || "Deleted species")}</td><td>${escapeHtml(locationById(record.locationId)?.siteName || "Deleted site")}</td><td><span class="status-pill">${number(record.alive)}</span></td><td><span class="status-pill dead">${number(record.dead)}</span></td><td><span class="status-pill replaced">${number(record.replaced)}</span></td><td><button class="button button-outline" data-update-status="${record.id}">Update status</button></td></tr>`).join("");
 }
 
 function renderSchedule() {
@@ -438,7 +461,7 @@ function renderSurvival() {
     const location = locationById(record.locationId);
     const species = speciesById(record.speciesId);
     const key = `${record.year}-${record.locationId}-${record.speciesId}`;
-    const row = groups.get(key) || { year: record.year, location: location?.siteName || "Archived site", species: species?.name || "Archived species", planted: 0, living: 0, dead: 0, replaced: 0 };
+    const row = groups.get(key) || { year: record.year, location: location?.siteName || "Deleted site", species: species?.name || "Deleted species", planted: 0, living: 0, dead: 0, replaced: 0 };
     row.planted += Number(record.quantity);
     row.living += living(record);
     row.dead += Number(record.dead);
@@ -453,7 +476,7 @@ function reportSummary() {
   for (const record of filteredRecords()) {
     const location = locationById(record.locationId);
     const key = `${record.year}|${record.locationId}`;
-    const row = groups.get(key) || { year: record.year, location: location?.siteName || "Archived site", planted: 0, living: 0, dead: 0, replaced: 0 };
+    const row = groups.get(key) || { year: record.year, location: location?.siteName || "Deleted site", planted: 0, living: 0, dead: 0, replaced: 0 };
     row.planted += Number(record.quantity);
     row.living += living(record);
     row.dead += Number(record.dead);
@@ -619,6 +642,107 @@ function field(label, name, type, value = "", options = {}) {
   return `<label class="field${wide}">${label}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${required} ${accessibility} ${options.min != null ? `min="${options.min}"` : ""} ${options.max != null ? `max="${options.max}"` : ""} ${options.step ? `step="${options.step}"` : ""} placeholder="${options.placeholder || ""}">${error}</label>`;
 }
 
+function setLocationSelectOptions(select, placeholder, choices, selectedValue = "") {
+  const options = [new Option(placeholder, ""), ...choices.map(choice => new Option(choice.label, choice.value))];
+  select.replaceChildren(...options);
+  select.value = choices.some(choice => String(choice.value) === String(selectedValue)) ? String(selectedValue) : "";
+}
+
+function updateLocationDropdowns(directory, changedLevel = null, initialSelection = null) {
+  const regionSelect = $('#modalFields [name="regionCode"]');
+  const provinceSelect = $('#modalFields [name="provinceCode"]');
+  const municipalitySelect = $('#modalFields [name="cityMunicipalityCode"]');
+  const barangaySelect = $('#modalFields [name="barangayCode"]');
+  if (!regionSelect || !provinceSelect || !municipalitySelect || !barangaySelect) return;
+
+  const region = directory.regions.find(entry => entry.code === regionSelect.value);
+  const provinceCode = changedLevel === "regionCode" ? "" : (initialSelection?.provinceCode ?? provinceSelect.value);
+  const municipalityCode = ["regionCode", "provinceCode"].includes(changedLevel)
+    ? ""
+    : (initialSelection?.cityMunicipalityCode ?? municipalitySelect.value);
+  const selectedBarangayCode = changedLevel ? "" : (initialSelection?.barangayCode ?? barangaySelect.value);
+  const provinceChoices = region
+    ? [
+        ...region.provinces.map(entry => ({ value: entry.code, label: entry.name })),
+        ...(region.directLocalities.length
+          ? [{ value: directLocalitiesCode, label: "No province (direct city/municipality)" }]
+          : [])
+      ]
+    : [];
+  setLocationSelectOptions(
+    provinceSelect,
+    region ? "Select a province" : "Select a region first",
+    provinceChoices,
+    provinceCode
+  );
+  const selectedProvince = region?.provinces.find(entry => entry.code === provinceSelect.value);
+  const municipalities = provinceSelect.value === directLocalitiesCode
+    ? region.directLocalities
+    : selectedProvince?.localities || [];
+  setLocationSelectOptions(
+    municipalitySelect,
+    provinceSelect.value ? "Select a municipality/city" : "Select a province first",
+    municipalities.map(entry => ({ value: entry.code, label: entry.name })),
+    municipalityCode
+  );
+  const selectedMunicipality = municipalities.find(entry => entry.code === municipalitySelect.value);
+  setLocationSelectOptions(
+    barangaySelect,
+    selectedMunicipality ? "Select a barangay" : "Select a municipality first",
+    (selectedMunicipality?.barangays || []).map(entry => ({ value: entry.code, label: entry.name })),
+    selectedBarangayCode
+  );
+  provinceSelect.disabled = !region;
+  municipalitySelect.disabled = !provinceSelect.value;
+  barangaySelect.disabled = !selectedMunicipality;
+}
+
+function resolveLocationSelection(value, directory) {
+  const region = directory.regions.find(entry => entry.code === value.regionCode);
+  const direct = value.provinceCode === directLocalitiesCode;
+  const province = direct ? null : region?.provinces.find(entry => entry.code === value.provinceCode);
+  const municipalities = direct ? region?.directLocalities || [] : province?.localities || [];
+  const municipality = municipalities.find(entry => entry.code === value.cityMunicipalityCode);
+  const barangay = municipality?.barangays.find(entry => entry.code === value.barangayCode);
+  if (!region || !value.provinceCode || !municipality || !barangay) return null;
+
+  return {
+    regionCode: region.code,
+    region: region.name,
+    provinceCode: direct ? directLocalitiesCode : province.code,
+    province: province?.name || "",
+    cityMunicipalityCode: municipality.code,
+    municipality: municipality.name,
+    barangayCode: barangay.code,
+    barangay: /^barangay\b/i.test(barangay.name) ? barangay.name : `Barangay ${barangay.name}`
+  };
+}
+
+function locationFields(item, directory) {
+  const legacyLocation = item && !item.barangayCode;
+  return field("Site name", "siteName", "text", item?.siteName || "", { wide: true }) +
+    field("Region", "regionCode", "select", item?.regionCode || "", {
+      choices: [{ value: "", label: "Select a region" }, ...directory.regions.map(entry => ({ value: entry.code, label: entry.name }))],
+      required: !legacyLocation
+    }) +
+    field("Province", "provinceCode", "select", item?.provinceCode || "", {
+      choices: [{ value: "", label: "Select a region first" }],
+      required: !legacyLocation
+    }) +
+    field("Municipality / City", "cityMunicipalityCode", "select", item?.cityMunicipalityCode || "", {
+      choices: [{ value: "", label: "Select a province first" }],
+      required: !legacyLocation
+    }) +
+    field("Barangay", "barangayCode", "select", item?.barangayCode || "", {
+      choices: [{ value: "", label: "Select a municipality first" }],
+      required: !legacyLocation
+    }) +
+    (legacyLocation ? `<p class="field-hint field-wide">This sample location is not in the official PSGC list. Leave the dropdowns empty to keep it, or select all four levels to replace it.</p>` : "") +
+    `<div class="location-picker field-wide"><div class="location-picker-copy"><strong>Choose the site location</strong><p>Click the map to place a pin, or use your current location. Your browser will ask before sharing it. You can also enter coordinates below.</p></div><button type="button" class="button button-outline" id="useCurrentLocation">Use my location</button><p class="location-picker-status" id="locationPickerStatus" role="status">No pin selected yet.</p><div class="location-picker-map" id="locationPickerMap" aria-label="Map picker. Click to set the planting site location."></div></div>` +
+    field("Latitude", "latitude", "number", item?.latitude ?? "", { required: false, min: -90, max: 90, step: "any", placeholder: "e.g. 14.5995" }) +
+    field("Longitude", "longitude", "number", item?.longitude ?? "", { required: false, min: -180, max: 180, step: "any", placeholder: "e.g. 120.9842" });
+}
+
 function showFieldError(name, message) {
   const control = $(`#modalFields [name="${name}"]`);
   const error = $(`#field-error-${name}`);
@@ -639,6 +763,19 @@ function clearFieldError(control) {
 }
 
 function openModal(kind, item = null) {
+  if (kind === "location") {
+    loadPsgcDirectory()
+      .then(directory => renderModal(kind, item, directory))
+      .catch(error => {
+        console.error("Unable to load the Philippine PSGC directory.", error);
+        showToast("The Philippine location list could not be loaded. Please try again.");
+      });
+    return;
+  }
+  renderModal(kind, item);
+}
+
+function renderModal(kind, item = null, directory = null) {
   closeLocationPickerMap();
   state.modal = { kind, item };
   const fields = $("#modalFields");
@@ -646,11 +783,12 @@ function openModal(kind, item = null) {
   if (kind === "record") {
     $("#modalTitle").textContent = item ? "Edit planting record" : "Add planting record";
     $("#modalEyebrow").textContent = "PLANTING DATA";
-    fields.innerHTML = field("Planting year", "year", "number", item?.year || new Date().getFullYear(), { min: 1900, max: 2200 }) + field("Planting date", "plantedOn", "date", item?.plantedOn || today) + field("Location", "locationId", "select", item?.locationId || state.locations[0]?.id, { choices: state.locations.filter(site => !site.archived).map(site => ({ value: site.id, label: `${site.siteName}, ${site.barangay}` })) }) + field("Tree species", "speciesId", "select", item?.speciesId || state.species[0]?.id, { choices: state.species.filter(species => !species.archived).map(species => ({ value: species.id, label: species.name })) }) + field("Total planted", "quantity", "number", item?.quantity || 1, { min: 1, max: 50000 }) + field("Notes", "notes", "textarea", item?.notes || "", { required: false, wide: true });
+    fields.innerHTML = field("Planting year", "year", "number", item?.year || new Date().getFullYear(), { min: 1900, max: 2200 }) + field("Planting date", "plantedOn", "date", item?.plantedOn || today) + field("Location", "locationId", "select", item?.locationId || state.locations[0]?.id, { choices: state.locations.map(site => ({ value: site.id, label: `${site.siteName}, ${site.barangay}` })) }) + field("Tree species", "speciesId", "select", item?.speciesId || state.species[0]?.id, { choices: state.species.map(species => ({ value: species.id, label: species.name })) }) + field("Total planted", "quantity", "number", item?.quantity || 1, { min: 1, max: 50000 }) + field("Notes", "notes", "textarea", item?.notes || "", { required: false, wide: true });
   } else if (kind === "location") {
     $("#modalTitle").textContent = item ? "Edit planting location" : "Add planting location";
     $("#modalEyebrow").textContent = "FIELD SITES";
-    fields.innerHTML = field("Site name", "siteName", "text", item?.siteName || "") + field("Barangay", "barangay", "text", item?.barangay || "") + field("Municipality", "municipality", "text", item?.municipality || "") + `<div class="location-picker field-wide"><div class="location-picker-copy"><strong>Choose the site location</strong><p>Click the map to place a pin, or use your current location. Your browser will ask before sharing it. You can also enter coordinates below.</p></div><button type="button" class="button button-outline" id="useCurrentLocation">Use my location</button><p class="location-picker-status" id="locationPickerStatus" role="status">No pin selected yet.</p><div class="location-picker-map" id="locationPickerMap" aria-label="Map picker. Click to set the planting site location."></div></div>` + field("Latitude", "latitude", "number", item?.latitude ?? "", { required: false, min: -90, max: 90, step: "any", placeholder: "e.g. 14.5995" }) + field("Longitude", "longitude", "number", item?.longitude ?? "", { required: false, min: -180, max: 180, step: "any", placeholder: "e.g. 120.9842" });
+    fields.innerHTML = locationFields(item, directory);
+    updateLocationDropdowns(directory, null, item);
   } else if (kind === "species") {
     $("#modalTitle").textContent = item ? "Edit tree species" : "Add tree species";
     $("#modalEyebrow").textContent = "SPECIES CATALOG";
@@ -658,7 +796,7 @@ function openModal(kind, item = null) {
   } else if (kind === "schedule") {
     $("#modalTitle").textContent = "Schedule inspection";
     $("#modalEyebrow").textContent = "FIELD MONITORING";
-    fields.innerHTML = field("Inspection title", "title", "text", "") + field("Inspection date", "date", "date", today) + field("Location", "locationId", "select", state.locations[0]?.id, { choices: [{ value: "", label: "All locations" }, ...state.locations.filter(site => !site.archived).map(site => ({ value: site.id, label: `${site.siteName}, ${site.barangay}` }))] }) + field("Field notes", "notes", "textarea", "", { required: false, wide: true });
+    fields.innerHTML = field("Inspection title", "title", "text", "") + field("Inspection date", "date", "date", today) + field("Location", "locationId", "select", state.locations[0]?.id, { choices: [{ value: "", label: "All locations" }, ...state.locations.map(site => ({ value: site.id, label: `${site.siteName}, ${site.barangay}` }))] }) + field("Field notes", "notes", "textarea", "", { required: false, wide: true });
   } else if (kind === "status") {
     const record = item;
     $("#modalTitle").textContent = "Update tree status";
@@ -706,6 +844,25 @@ function saveModal(event) {
     } else state.records.push({ id: state.nextId++, ...value, alive: value.quantity, dead: 0, replaced: 0, notes: value.notes || "" });
   }
   if (kind === "location") {
+    const locationFields = ["regionCode", "provinceCode", "cityMunicipalityCode", "barangayCode"];
+    const hasLocationSelection = locationFields.some(key => value[key]);
+    if (hasLocationSelection) {
+      const selectedLocation = resolveLocationSelection(value, psgcDirectory);
+      if (!selectedLocation) {
+        const missingField = !value.regionCode ? "regionCode"
+          : !value.provinceCode ? "provinceCode"
+            : !value.cityMunicipalityCode ? "cityMunicipalityCode"
+              : "barangayCode";
+        return showFieldError(missingField, "Choose a valid option at each location level.");
+      }
+      Object.assign(value, selectedLocation);
+    } else if (item?.barangayCode) {
+      return showFieldError("regionCode", "Select the official location for this site.");
+    } else if (!item) {
+      return showFieldError("regionCode", "Select a region, province, municipality/city, and barangay.");
+    } else {
+      locationFields.forEach(key => delete value[key]);
+    }
     if ((value.latitude === null) !== (value.longitude === null)) {
       return showFieldError("latitude", "Enter both coordinates, or clear both and choose a pin on the map.");
     }
@@ -736,22 +893,47 @@ function saveModal(event) {
   showToast(successMessages[kind]);
 }
 
-function archiveItem(kind, id) {
+function deleteItem(kind, id) {
   const label = { record: "planting record", location: "planting location", species: "tree species" }[kind];
-  if (!confirm(`Archive this ${label}?`)) return;
   const collection = kind === "record" ? state.records : kind === "location" ? state.locations : state.species;
-  const item = collection.find(row => row.id === Number(id));
-  if (item) {
-    item.archived = true;
-    if (kind === "record") {
-      const species = speciesById(item.speciesId);
-      const location = locationById(item.locationId);
-      addActivity("archive", "Planting record archived", `${number(item.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Archived site"}`);
-    } else if (kind === "location") addActivity("archive", "Planting location archived", `${item.siteName} · ${item.barangay}`);
-    else addActivity("archive", "Tree species archived", item.name);
+  const index = collection.findIndex(row => row.id === Number(id));
+  if (index < 0) return;
+  const item = collection[index];
+  const relatedRecords = kind === "location"
+    ? state.records.filter(record => record.locationId === item.id)
+    : kind === "species"
+      ? state.records.filter(record => record.speciesId === item.id)
+      : [];
+  const relatedSchedules = kind === "location"
+    ? state.schedules.filter(schedule => schedule.locationId === item.id)
+    : [];
+  const consequences = [];
+  if (relatedRecords.length) consequences.push(`${relatedRecords.length} related planting record${relatedRecords.length === 1 ? "" : "s"}`);
+  if (relatedSchedules.length) consequences.push(`${relatedSchedules.length} related inspection schedule${relatedSchedules.length === 1 ? "" : "s"}`);
+  const impact = consequences.length ? `\n\nThis will also permanently delete ${consequences.join(" and ")}.` : "";
+  if (!confirm(`Are you sure you want to delete this ${label}?${impact}\n\nThis action cannot be undone.`)) return;
+
+  const species = kind === "record" ? speciesById(item.speciesId) : null;
+  const location = kind === "record" ? locationById(item.locationId) : null;
+  if (kind === "location") {
+    state.records = state.records.filter(record => record.locationId !== item.id);
+    state.schedules = state.schedules.filter(schedule => schedule.locationId !== item.id);
+    if (Number(state.filters.locationId) === item.id) state.filters.locationId = "";
+  } else if (kind === "species") {
+    state.records = state.records.filter(record => record.speciesId !== item.id);
   }
+  collection.splice(index, 1);
+  if (state.filters.year && !state.records.some(record => Number(record.year) === Number(state.filters.year))) {
+    state.filters.year = "";
+  }
+  const detail = kind === "record"
+    ? `${number(item.quantity)} ${species?.name || "trees"} · ${location?.siteName || "Deleted site"}`
+    : kind === "location"
+      ? `${item.siteName} · ${item.barangay}`
+      : item.name;
+  addActivity("delete", `${label[0].toUpperCase()}${label.slice(1)} deleted`, detail);
   renderAll();
-  showToast(`${label[0].toUpperCase()}${label.slice(1)} archived for this session.`);
+  showToast(`${label[0].toUpperCase()}${label.slice(1)} deleted for this session.`);
 }
 
 function bindEvents() {
@@ -764,6 +946,9 @@ function bindEvents() {
   $("#modalFields").addEventListener("change", event => {
     clearFieldError(event.target);
     if (["latitude", "longitude"].includes(event.target.name)) updateLocationPickerFromInputs();
+    if (["regionCode", "provinceCode", "cityMunicipalityCode"].includes(event.target.name)) {
+      updateLocationDropdowns(psgcDirectory, event.target.name);
+    }
   });
   $("#modalFields").addEventListener("click", event => {
     if (event.target.closest("#useCurrentLocation")) useCurrentLocation();
@@ -789,7 +974,7 @@ function bindEvents() {
     if (!button) return;
     const data = button.dataset;
     if (data.editRecord) openModal("record", state.records.find(item => item.id === Number(data.editRecord)));
-    if (data.archiveRecord) archiveItem("record", data.archiveRecord);
+    if (data.deleteRecord) deleteItem("record", data.deleteRecord);
     if (data.sortRecords) {
       if (state.recordSort.key === data.sortRecords) {
         state.recordSort.direction = state.recordSort.direction === "asc" ? "desc" : "asc";
@@ -800,9 +985,9 @@ function bindEvents() {
       renderRecords();
     }
     if (data.editLocation) openModal("location", state.locations.find(item => item.id === Number(data.editLocation)));
-    if (data.archiveLocation) archiveItem("location", data.archiveLocation);
+    if (data.deleteLocation) deleteItem("location", data.deleteLocation);
     if (data.editSpecies) openModal("species", state.species.find(item => item.id === Number(data.editSpecies)));
-    if (data.archiveSpecies) archiveItem("species", data.archiveSpecies);
+    if (data.deleteSpecies) deleteItem("species", data.deleteSpecies);
     if (data.updateStatus) openModal("status", state.records.find(item => item.id === Number(data.updateStatus)));
     if (data.completeSchedule) {
       const schedule = state.schedules.find(item => item.id === Number(data.completeSchedule));

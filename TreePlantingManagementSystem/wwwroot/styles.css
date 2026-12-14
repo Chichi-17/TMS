@@ -218,7 +218,9 @@ tbody tr:hover { background: #fbfdfb; }
 .form-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 11px; }
 .field { display: grid; gap: 5px; color: #5d6b61; font-size: 9px; font-weight: 600; }
 .field-wide { grid-column: 1 / -1; }
+.field-hint { grid-column: 1 / -1; margin: -4px 0 0; color: #77837a; font-size: 12px; line-height: 1.45; }
 .field input, .field select, .field textarea { width: 100%; min-height: 34px; padding: 7px 8px; border: 1px solid #dfe7de; border-radius: 4px; outline: 0; color: #37463b; background: #fff; font-size: 9px; font-weight: 400; }
+.field select:disabled { color: #929d94; background: #f5f7f4; cursor: not-allowed; }
 .field textarea { resize: vertical; }
 .field input:focus, .field select:focus, .field textarea:focus { border-color: #70a877; box-shadow: 0 0 0 3px rgb(77 147 84 / 10%); }
 .form-actions { display: flex; justify-content: flex-end; margin-top: 2px; }
@@ -453,7 +455,7 @@ tbody tr:hover { background: #fbfdfb; }
 #page-dashboard .activity-icon.location { color: #477d87; background: #e8f3f3; }
 #page-dashboard .activity-icon.species { color: #517d43; background: #edf4df; }
 #page-dashboard .activity-icon.status { color: #79639a; background: #f1ecf8; }
-#page-dashboard .activity-icon.archive { color: #a34f49; background: #fff0ed; }
+#page-dashboard .activity-icon.delete { color: #a34f49; background: #fff0ed; }
 #page-dashboard .activity-copy { min-width: 0; }
 #page-dashboard .activity-copy strong { display: block; overflow: hidden; color: #304337; font-size: 13px; font-weight: 700; text-overflow: ellipsis; white-space: nowrap; }
 #page-dashboard .activity-copy p { overflow: hidden; margin: 3px 0 0; color: #78867b; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }

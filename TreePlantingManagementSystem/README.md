@@ -11,14 +11,17 @@ TreePlantingManagementSystem/
 |-- wwwroot/
 |   |-- index.html              Dashboard and module views
 |   |-- styles.css              Responsive green interface theme
-|   `-- app.js                  Sample data and prototype interactions
+|   |-- app.js                  Sample data and prototype interactions
+|   `-- data/
+|       |-- psgc.json           Local Philippine location directory
+|       `-- PSGC-LICENSE.txt    PSGC dataset attribution and license
 `-- README.md
 ```
 
 ## Included prototype modules
 
 - Dashboard KPIs, planting-year chart, location distribution with a leading-site spotlight, sample 2,000-tree goal tracker, and activity feed
-- Planting records with sample add, edit, archive, and search interactions
+- Planting records with sample add, edit, delete, and search interactions
 - Planting locations with barangay details, a map preview, and a map/GPS coordinate picker
 - Tree species catalog
 - Planting-year batch summary
@@ -27,7 +30,9 @@ TreePlantingManagementSystem/
 - Survival records and filtered report preview
 - Settings screen
 
-The dashboard uses seeded demonstration figures, including the 2024 Barangay A example of 500 Narra trees planted, 420 alive, and 80 dead. Its sample program goal and activity feed update when planting or inspection changes are made in the current browser session; they reset on refresh and are not shared across users. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. The filtered summary can be downloaded as a PDF or as a CSV file that opens in Excel. The browser's download settings determine whether a save-location dialog appears or files go directly to the configured download folder.
+The dashboard uses seeded demonstration figures, including the 2024 Barangay Cansuso example of 500 Narra trees planted, 420 alive, and 80 dead. Its sample program goal and activity feed update when planting or inspection changes are made in the current browser session; they reset on refresh and are not shared across users. Year and location filters update the dashboard and report preview. Changes made in forms exist only in the current browser session and reset on refresh. The filtered summary can be downloaded as a PDF or as a CSV file that opens in Excel. The browser's download settings determine whether a save-location dialog appears or files go directly to the configured download folder.
+
+The planting-location form uses cascading Region → Province → Municipality/City → Barangay dropdowns backed by a bundled PSGC snapshot, so the complete national list works offline. The directory contains 18 regions, 82 provinces, 1,642 cities/municipalities, and 42,010 barangays; it is derived from the PSA April 2026 PSGC masterlist via the [barangay dataset](https://github.com/bendlikeabamboo/barangay). See `wwwroot/data/PSGC-LICENSE.txt` for attribution and license details.
 
 When adding or editing a planting location, choose coordinates by placing a pin on the map, entering them manually, or explicitly requesting the browser's current location. The browser asks for permission before sharing a location. Map tiles require an internet connection.
 
