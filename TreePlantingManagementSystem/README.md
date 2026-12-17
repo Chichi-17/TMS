@@ -60,7 +60,17 @@ For deployments that use SQL authentication, provide the connection string
 through a secret store or the `ConnectionStrings__GreenByte` environment
 variable; do not commit credentials.
 
-From this project directory:
+The planting-location form uses cascading Region → Province → Municipality/City → Barangay dropdowns backed by a bundled PSGC snapshot, so the complete national list works offline. The directory contains 18 regions, 82 provinces, 1,642 cities/municipalities, and 42,010 barangays; it is derived from the PSA April 2026 PSGC masterlist via the [barangay dataset](https://github.com/bendlikeabamboo/barangay). See `wwwroot/data/PSGC-LICENSE.txt` for attribution and license details.
+
+When adding or editing a planting location, choose coordinates by placing a pin on the map, entering them manually, or explicitly requesting the browser's current location. The browser asks for permission before sharing a location. Map tiles require an internet connection.
+
+## Run in Visual Studio
+
+1. Open `TreePlantingManagementSystem.csproj` in Visual Studio 2022 with the .NET 10 SDK installed.
+2. Select the project as the startup project and run it with the `https` or `http` launch profile.
+3. The application serves its frontend from `wwwroot`.
+
+Or run from a terminal in this folder:
 
 ```powershell
 dotnet restore
@@ -97,6 +107,10 @@ Settings. Volunteers can view upcoming activities, locations, and tree species,
 and join or leave future-dated activities. Their dashboard includes a personal
 calendar of selected activities. Monitoring records, reports, and administrative
 write operations are restricted to administrators.
+
+The planting-location map includes activity-status filters for administrators.
+Species profiles may display linked reference photos; custom photo uploads are
+not stored by the application.
 
 Create future schema changes with `dotnet ef migrations add <MigrationName>`,
 review the generated migration, then apply it using `dotnet ef database update`.

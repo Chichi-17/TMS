@@ -13,15 +13,13 @@ const state = {
   profile: null,
   filters: { year: "", locationId: "" },
   reportFilters: { type: "annual", year: "", locationId: "", speciesId: "", plantingDate: "", monitoringDate: "", monitoringYear: "", status: "" },
-  mapView: "pins",
-  mapFilters: { year: "", exactDate: "", locationId: "" },
+  mapFilters: { year: "", exactDate: "", locationId: "", category: "all" },
   recordSort: { key: "plantedOn", direction: "desc" },
   modal: null,
   dashboardMap: null,
   dashboardMarkers: null,
   map: null,
   markers: null,
-  heatLayer: null,
   locationPickerMap: null,
   locationPickerMarker: null,
   nextId: 1,
@@ -365,10 +363,24 @@ function updateDashboardGreeting() {
   $("#dashboardGreeting").textContent = greeting;
 }
 
+function activityMapPopup(record, location, includeLocation = false) {
+  const isVolunteer = state.currentUser?.role === "Volunteer";
+  const latest = latestMonitoring(record);
+  const survival = record.quantity ? living(record) / record.quantity * 100 : 0;
+  const locationDetails = includeLocation
+    ? `<div><small>LOCATION</small><strong>${escapeHtml(`${location.siteName}, ${location.barangay}`)}</strong></div>`
+    : "";
+  const monitoringDetails = isVolunteer ? "" : latest
+    ? `<div class="activity-popup-current"><small>LATEST MONITORING · ${formatDate(latest.date)}</small><p>${number(living(record))} alive · ${number(dead(record))} dead · ${number(replaced(record))} replaced · ${survival.toFixed(1)}% survival</p>${latest.remarks ? `<span>${escapeHtml(latest.remarks)}</span>` : ""}</div>`
+    : `<div class="activity-popup-current"><small>MONITORING</small><p>No monitoring updates recorded yet.</p></div>`;
+  const historyButton = isVolunteer ? "" : `<button type="button" class="activity-popup-button" data-view-monitoring-history="${record.id}">View monitoring history <span aria-hidden="true">→</span></button>`;
+  const status = isVolunteer ? "" : `<span class="activity-popup-status">${escapeHtml(latest?.status || "Not Yet Monitored")}</span>`;
+  return `<article class="activity-popup-card"><div class="activity-popup-card-heading"><div><small>${escapeHtml(record.activityId)}</small><strong>${escapeHtml(record.activityName || location.siteName)}</strong></div>${status}</div><div class="activity-popup-grid">${locationDetails}<div><small>PLANTING DATE</small><strong>${formatDate(record.plantedOn)} · ${record.year} batch</strong></div><div><small>SEEDLINGS &amp; SPECIES</small><strong>${number(record.quantity)} · ${escapeHtml(activitySpecies(record))}</strong></div><div><small>PARTICIPANTS</small><strong>${number(record.participants || 0)}</strong></div></div>${monitoringDetails}${historyButton}</article>`;
+}
+
 function renderDashboardMap(records = filteredRecords()) {
   const element = $("#dashboardMap");
   if (!element || !window.L) return;
-  const isVolunteer = state.currentUser?.role === "Volunteer";
   const sites = [...new Map(records
     .map(record => ({ record, location: locationById(record.locationId) }))
     .filter(item => hasCoordinates(item.location))
@@ -384,17 +396,9 @@ function renderDashboardMap(records = filteredRecords()) {
   state.dashboardMarkers.clearLayers();
   for (const { location } of sites) {
     const activities = records.filter(record => Number(record.locationId) === Number(location.id));
-    const activityList = activities.map(record => {
-      const speciesAndQuantities = seedlingsFor(record).map(seedling => `${speciesById(seedling.speciesId)?.name || seedling.name || "Tree"} ${number(seedling.quantity)}`).join(", ");
-      if (isVolunteer) {
-        return `<li><strong>${escapeHtml(record.activityId)}</strong> · ${escapeHtml(record.activityName)} · ${formatDate(record.plantedOn)} · ${number(record.quantity)} seedlings (${escapeHtml(speciesAndQuantities)})</li>`;
-      }
-      const latest = latestMonitoring(record);
-      const rate = record.quantity ? living(record) / record.quantity * 100 : 0;
-      return `<li><strong>${escapeHtml(record.activityId)}</strong> · ${escapeHtml(record.activityName)} · ${formatDate(record.plantedOn)} · ${record.year} batch · ${number(record.quantity)} seedlings (${escapeHtml(speciesAndQuantities)}) · Latest: ${latest ? `${formatDate(latest.date)}, ${number(living(record))} alive, ${number(dead(record))} dead, ${number(replaced(record))} replaced this visit (${rate.toFixed(1)}%)` : "Not Yet Monitored"} <button type="button" class="activity-popup-button" data-view-record="${record.id}">View details</button></li>`;
-    }).join("");
+    const activityCards = activities.map(record => activityMapPopup(record, location)).join("");
     const marker = L.marker([Number(location.latitude), Number(location.longitude)]);
-    marker.bindPopup(`<div class="activity-popup"><strong>${escapeHtml(location.siteName)}</strong><span>${escapeHtml(location.barangay)}</span><ul>${activityList}</ul></div>`);
+    marker.bindPopup(`<div class="activity-popup"><header class="activity-popup-site"><strong>${escapeHtml(location.siteName)}</strong><span>${escapeHtml(location.barangay)}</span></header>${activityCards}</div>`, { maxWidth: 390, minWidth: 250 });
     state.dashboardMarkers.addLayer(marker);
   }
   if (sites.length) state.dashboardMap.fitBounds(state.dashboardMarkers.getBounds().pad(.18), { maxZoom: 12 });
@@ -546,8 +550,11 @@ function renderBatches() {
 
 function renderLocations() {
   const locations = state.locations;
-  const records = mapFilteredRecords();
   const isVolunteer = state.currentUser?.role === "Volunteer";
+  if (isVolunteer) state.mapFilters.category = "all";
+  const records = mapFilteredRecords();
+  const categoryControl = $(".map-category-control");
+  if (categoryControl) categoryControl.hidden = isVolunteer;
   $("#siteCountLabel").textContent = `${records.length} planting activit${records.length === 1 ? "y" : "ies"} matching filters`;
   $("#siteList").innerHTML = records.map(record => {
     const location = locationById(record.locationId);
@@ -568,15 +575,39 @@ function renderLocations() {
   }
   if (yearSelect) yearSelect.value = state.mapFilters.year;
   if (locationSelect) locationSelect.value = state.mapFilters.locationId;
+  const categoryRecords = activeRecords().filter(record => {
+    if (state.mapFilters.year && Number(record.year) !== Number(state.mapFilters.year)) return false;
+    if (state.mapFilters.exactDate && record.plantedOn !== state.mapFilters.exactDate) return false;
+    if (state.mapFilters.locationId && Number(record.locationId) !== Number(state.mapFilters.locationId)) return false;
+    return true;
+  });
+  const categoryCounts = {
+    all: categoryRecords.length,
+    monitored: categoryRecords.filter(record => mapActivityCategory(record) === "monitored").length,
+    "needs-attention": categoryRecords.filter(record => mapActivityCategory(record) === "needs-attention").length
+  };
+  $$(".map-category-button").forEach(button => {
+    const category = button.dataset.mapCategory;
+    button.classList.toggle("active", state.mapFilters.category === category);
+    button.setAttribute("aria-pressed", String(state.mapFilters.category === category));
+    button.querySelector("[data-category-count]").textContent = number(categoryCounts[category]);
+  });
   renderMap();
+}
+
+function mapActivityCategory(record) {
+  const status = (latestMonitoring(record)?.status || record.monitoringStatus || "").toLowerCase();
+  return status === "monitored" ? "monitored" : "needs-attention";
 }
 
 function mapFilteredRecords() {
   const filters = state.mapFilters;
+  const canFilterByMonitoring = state.currentUser?.role === "Administrator";
   return activeRecords().filter(record => {
     if (filters.year && Number(record.year) !== Number(filters.year)) return false;
     if (filters.exactDate && record.plantedOn !== filters.exactDate) return false;
     if (filters.locationId && Number(record.locationId) !== Number(filters.locationId)) return false;
+    if (canFilterByMonitoring && filters.category !== "all" && mapActivityCategory(record) !== filters.category) return false;
     return true;
   });
 }
@@ -593,7 +624,6 @@ function renderMap() {
       state.map.remove();
       state.map = null;
       state.markers = null;
-      state.heatLayer = null;
     }
     element.innerHTML = `<div class="map-placeholder">No planting activities match these map filters or have coordinates.</div>`;
     return;
@@ -605,37 +635,18 @@ function renderMap() {
     state.markers = L.featureGroup().addTo(state.map);
   }
   state.markers.clearLayers();
-  if (state.heatLayer) {
-    state.map.removeLayer(state.heatLayer);
-    state.heatLayer = null;
-  }
-  for (const record of records) {
-    const site = locationById(record.locationId);
-    if (!hasCoordinates(site)) continue;
-    const species = activitySpecies(record);
-    const surviving = living(record);
-    const survival = record.quantity ? surviving / record.quantity * 100 : 0;
-    const latest = latestMonitoring(record);
+  const sites = [...new Map(records
+    .map(record => locationById(record.locationId))
+    .filter(site => site && hasCoordinates(site))
+    .map(site => [site.id, site])).values()];
+  for (const site of sites) {
+    const activities = records.filter(record => Number(record.locationId) === Number(site.id));
+    const activityCards = activities.map(record => activityMapPopup(record, site)).join("");
     const marker = L.marker([Number(site.latitude), Number(site.longitude)]);
-    const monitoringDetails = state.currentUser?.role === "Volunteer" ? "" :
-      `<span><b>Status:</b> ${escapeHtml(latest?.status || "Not Yet Monitored")}</span><span><b>Latest monitoring:</b> ${latest ? formatDate(latest.date) : "Not yet monitored"}</span><span><b>Tree status:</b> ${number(surviving)} alive, ${number(dead(record))} dead, ${number(replaced(record))} replaced this visit (${survival.toFixed(1)}% survival)</span><button type="button" class="activity-popup-button" data-view-record="${record.id}">View activity details</button>`;
-    marker.bindPopup(`<div class="activity-popup"><small>ACTIVITY ${escapeHtml(record.activityId)}</small><strong>${escapeHtml(record.activityName || site.siteName)}</strong><span><b>Location:</b> ${escapeHtml(`${site.siteName}, ${site.barangay}`)}</span><span><b>Planting date:</b> ${formatDate(record.plantedOn)} · ${record.year} batch</span><span><b>Participants:</b> ${number(record.participants || 0)}</span><span><b>Species &amp; quantities:</b> ${escapeHtml(species)}</span>${monitoringDetails}</div>`);
+    marker.bindPopup(`<div class="activity-popup"><header class="activity-popup-site"><strong>${escapeHtml(site.siteName)}</strong><span>${escapeHtml(site.barangay)}</span></header>${activityCards}</div>`, { maxWidth: 390, minWidth: 250 });
     state.markers.addLayer(marker);
   }
-  const showPins = state.mapView !== "heat";
-  if (showPins) {
-    if (!state.map.hasLayer(state.markers)) state.markers.addTo(state.map);
-  } else if (state.map.hasLayer(state.markers)) {
-    state.map.removeLayer(state.markers);
-  }
-  if ((state.mapView === "heat" || state.mapView === "combined") && window.L.heatLayer) {
-    const heatPoints = records.map(record => {
-      const site = locationById(record.locationId);
-      return [Number(site.latitude), Number(site.longitude), Math.max(0.15, Math.min(1, Number(record.quantity) / 500))];
-    });
-    state.heatLayer = L.heatLayer(heatPoints, { radius: 28, blur: 18, maxZoom: 12 }).addTo(state.map);
-  }
-  $("#heatLegend").hidden = state.mapView === "pins";
+  if (!state.map.hasLayer(state.markers)) state.markers.addTo(state.map);
   if (records.length) {
     const bounds = L.featureGroup(records.map(record => {
       const site = locationById(record.locationId);
@@ -761,7 +772,11 @@ function renderSpecies() {
     const adminActions = state.currentUser?.role === "Administrator"
       ? `<div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete species" aria-label="Delete species" data-delete-species="${item.id}"><svg><use href="#i-trash"/></svg></button></div>`
       : "";
-    return `<article class="species-card"><div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span>${adminActions}</div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div><button class="button button-outline species-profile-button" type="button" data-view-species="${item.id}">View information profile</button></article>`;
+    const profile = speciesProfiles[item.name];
+    const image = item.primaryPhoto || profile?.image;
+    return `<article class="species-card">${image
+      ? `<div class="species-card-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(item.name)} tree" loading="lazy"></div>`
+      : `<div class="species-card-image species-card-image-empty"><svg aria-hidden="true"><use href="#i-tree"/></svg><span>Photo not added</span></div>`}<div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span>${adminActions}</div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div><button class="button button-outline species-profile-button" type="button" data-view-species="${item.id}">View information profile</button></article>`;
   }).join("") || `<article class="panel empty-state">No species in the catalog.</article>`;
 }
 
@@ -770,8 +785,9 @@ function updateSeedlingSpeciesPreviews() {
     const species = speciesById($('[name="seedlingSpecies"]', row).value);
     const preview = $(".seedling-species-preview", row);
     const profile = species && speciesProfiles[species.name];
-    const image = profile?.image
-      ? `<img src="${escapeHtml(profile.image)}" alt="${escapeHtml(species.name)} tree" loading="lazy">`
+    const imageSource = species?.primaryPhoto || profile?.image;
+    const image = imageSource
+      ? `<img src="${escapeHtml(imageSource)}" alt="${escapeHtml(species.name)} tree" loading="lazy">`
       : "";
     preview.innerHTML = species
       ? `${image}<strong>${escapeHtml(species.name)}${species.scientificName ? ` · ${escapeHtml(species.scientificName)}` : ""}</strong><span>${escapeHtml(species.description || "No species description has been added.")}</span>`
@@ -795,8 +811,8 @@ function renderMonitoring() {
     const latest = latestMonitoring(record);
     const location = locationById(record.locationId);
     const rate = record.quantity ? living(record) / record.quantity * 100 : 0;
-    return `<tr><td><strong>${escapeHtml(record.activityId)}</strong></td><td>${escapeHtml(record.activityName)}</td><td>${escapeHtml(location?.siteName || "Deleted site")}</td><td>${formatDate(record.plantedOn)}</td><td>${number(record.quantity)}</td><td>${latest ? formatDate(latest.date) : "—"}</td><td>${latest ? monitoringYear(latest) : "—"}</td><td>${latest ? `${number(living(record))} (${rate.toFixed(1)}%)` : "—"}</td><td>${latest ? number(dead(record)) : "—"}</td><td>${latest ? number(replaced(record)) : "—"}</td><td><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></td><td><div class="row-actions"><button class="button button-outline" data-monitor-record="${record.id}">Add update</button><button class="mini-button" aria-label="View ${escapeHtml(record.activityId)} monitoring history" data-view-record="${record.id}">History</button></div></td></tr>`;
-  }).join("") || `<tr><td colspan="12" class="empty-cell">No activities match this search.</td></tr>`;
+    return `<article class="monitoring-activity-card" role="listitem"><header class="monitoring-activity-heading"><div class="monitoring-activity-identity"><span class="monitoring-activity-id">${escapeHtml(record.activityId)}</span><h3>${escapeHtml(record.activityName)}</h3><p>${escapeHtml(location?.siteName || "Deleted site")}</p></div><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></header><div class="monitoring-activity-meta"><div><small>Planting date</small><strong>${formatDate(record.plantedOn)}</strong></div><div><small>Batch year</small><strong>${record.year}</strong></div><div><small>Seedlings planted</small><strong>${number(record.quantity)}</strong></div><div><small>Latest monitoring</small><strong>${latest ? formatDate(latest.date) : "No updates yet"}</strong><small>${latest ? `Monitoring year · ${monitoringYear(latest)}` : "Monitoring year · —"}</small></div></div><div class="monitoring-activity-counts"><div class="monitoring-count alive"><small>Alive</small><strong>${latest ? number(living(record)) : "—"}</strong><span>${latest ? `${rate.toFixed(1)}% survival` : "No check yet"}</span></div><div class="monitoring-count dead"><small>Dead</small><strong>${latest ? number(dead(record)) : "—"}</strong><span>Latest check</span></div><div class="monitoring-count replaced"><small>Replaced</small><strong>${latest ? number(replaced(record)) : "—"}</strong><span>Latest visit</span></div></div><footer class="monitoring-activity-footer"><div class="monitoring-activity-actions"><button class="button button-outline" data-monitor-record="${record.id}">Add update</button><button class="button button-quiet" data-view-monitoring-history="${record.id}">View history</button></div></footer></article>`;
+  }).join("") || `<div class="monitoring-empty-state" role="status">No activities match this search.</div>`;
 }
 
 const reportTitles = {
@@ -1102,6 +1118,81 @@ function field(label, name, type, value = "", options = {}) {
   return `<label class="field${wide}">${label}<input name="${name}" type="${type}" value="${escapeHtml(value)}" ${required} ${accessibility} ${options.min != null ? `min="${options.min}"` : ""} ${options.max != null ? `max="${options.max}"` : ""} ${options.step ? `step="${options.step}"` : ""} placeholder="${options.placeholder || ""}">${error}</label>`;
 }
 
+function imageUploadField(label, name, options = {}) {
+  const accept = "image/jpeg,image/png,image/webp,image/gif";
+  const files = options.files || [];
+  const savedPhotos = files.map((photo, index) => `<figure class="image-upload-item"><a href="${escapeHtml(photo)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(photo)}" alt="${escapeHtml(options.alt || label)}" loading="lazy"></a>${options.removeAttribute ? `<button type="button" class="button button-quiet" ${options.removeAttribute}="${index}">Remove photo</button>` : ""}</figure>`).join("");
+  const clearPhoto = options.clearName && options.currentPhoto
+    ? `<label class="image-clear-option"><input type="checkbox" name="${options.clearName}"> Remove current photo</label>`
+    : "";
+  return `<label class="field field-wide image-upload-field">${escapeHtml(label)}<input name="${name}" type="file" accept="${accept}" ${options.multiple ? "multiple" : ""} aria-describedby="field-error-${name}" aria-invalid="false"><small>${options.help || "JPEG, PNG, WebP, or GIF; up to 5 MB per photo. Photos stay in this browser session only."}</small><span class="field-error" id="field-error-${name}" role="alert" hidden></span></label><div class="selected-photo-previews field-wide" data-selected-preview="${name}"></div>${savedPhotos ? `<div class="image-upload-gallery field-wide">${savedPhotos}</div>` : ""}${clearPhoto}`;
+}
+
+function revokeModalPreviewUrls() {
+  (state.modal?.previewUrls || []).forEach(preview => URL.revokeObjectURL(preview.url));
+  if (state.modal) state.modal.previewUrls = [];
+}
+
+function previewSelectedPhotos(input) {
+  const preview = $(`[data-selected-preview="${input.name}"]`);
+  if (!preview || !state.modal) return;
+  state.modal.previewUrls = state.modal.previewUrls.filter(item => {
+    if (item.name !== input.name) return true;
+    URL.revokeObjectURL(item.url);
+    return false;
+  });
+  const files = [...input.files];
+  if (!files.length) {
+    preview.replaceChildren();
+    return;
+  }
+  const figures = files.map(file => {
+    const url = URL.createObjectURL(file);
+    state.modal.previewUrls.push({ name: input.name, url });
+    const figure = document.createElement("figure");
+    figure.className = "image-upload-item";
+    const image = document.createElement("img");
+    image.src = url;
+    image.alt = file.name;
+    const caption = document.createElement("figcaption");
+    caption.textContent = file.name;
+    figure.append(image, caption);
+    return figure;
+  });
+  preview.replaceChildren(...figures);
+}
+
+function readImageFile(file, fieldName) {
+  const allowedTypes = ["image/jpeg", "image/png", "image/webp", "image/gif"];
+  if (!allowedTypes.includes(file.type)) {
+    return Promise.reject(Object.assign(new Error("Choose a JPEG, PNG, WebP, or GIF image."), { fieldName }));
+  }
+  if (file.size > 5 * 1024 * 1024) {
+    return Promise.reject(Object.assign(new Error("Each photo must be 5 MB or smaller."), { fieldName }));
+  }
+  return new Promise((resolve, reject) => {
+    const reader = new FileReader();
+    reader.addEventListener("load", () => {
+      if (typeof reader.result !== "string") {
+        reject(Object.assign(new Error("The selected photo could not be read."), { fieldName }));
+        return;
+      }
+      resolve(reader.result);
+    }, { once: true });
+    reader.addEventListener("error", () => reject(Object.assign(new Error("The selected photo could not be read."), { fieldName })), { once: true });
+    reader.readAsDataURL(file);
+  });
+}
+
+async function selectedImageData(form, name, multiple = false, existingCount = 0) {
+  const files = [...(form.elements.namedItem(name)?.files || [])];
+  if (multiple && files.length + existingCount > 8) {
+    throw Object.assign(new Error("A species can have no more than 8 detail photos."), { fieldName: name });
+  }
+  const images = await Promise.all(files.map(file => readImageFile(file, name)));
+  return multiple ? images : images[0];
+}
+
 function setLocationSelectOptions(select, placeholder, choices, selectedValue = "") {
   const options = [new Option(placeholder, ""), ...choices.map(choice => new Option(choice.label, choice.value))];
   select.replaceChildren(...options);
@@ -1282,6 +1373,19 @@ function openModal(kind, item = null) {
   renderModal(kind, item);
 }
 
+function openMonitoringHistory(record) {
+  if (!record) return;
+  setPage("monitoring");
+  openModal("activity", record);
+  $("#modalEyebrow").textContent = "MONITORING HISTORY";
+  $("#modalTitle").textContent = `${record.activityId} · Monitoring history`;
+  requestAnimationFrame(() => {
+    const modal = $(".modal");
+    const history = $(".monitoring-history");
+    if (history) modal.scrollTo({ top: Math.max(0, history.offsetTop - 88), behavior: "smooth" });
+  });
+}
+
 function seedlingRowMarkup(seedling = {}) {
   const speciesOptions = state.species.map(species =>
     `<option value="${species.id}" ${Number(seedling.speciesId) === species.id ? "selected" : ""}>${escapeHtml(species.name)}</option>`
@@ -1303,7 +1407,9 @@ function updateSeedlingTotal() {
 
 function renderModal(kind, item = null, directory = null) {
   closeLocationPickerMap();
-  state.modal = { kind, item };
+  revokeModalPreviewUrls();
+  state.modal = { kind, item, previewUrls: [], removedDetailPhotos: [] };
+  $(".modal").classList.toggle("activity-details-modal", kind === "activity");
   $(".modal-footer").hidden = ["activity", "speciesInfo"].includes(kind);
   const fields = $("#modalFields");
   if (kind === "record") {
@@ -1321,7 +1427,17 @@ function renderModal(kind, item = null, directory = null) {
     $("#modalTitle").textContent = `${record.activityId} · ${record.activityName || "Planting activity"}`;
     $("#modalEyebrow").textContent = "PLANTING ACTIVITY DETAILS";
     const history = (record.monitoringHistory || []).slice().sort((a, b) => b.date.localeCompare(a.date));
-    fields.innerHTML = `<div class="activity-detail-grid"><div><small>ACTIVITY ID</small><strong>${escapeHtml(record.activityId)}</strong></div><div><small>PLANTING ACTIVITY</small><strong>${escapeHtml(record.activityName)}</strong></div><div><small>LOCATION</small><strong>${escapeHtml(location?.siteName || "Deleted site")}</strong></div><div><small>PLANTING DATE</small><strong>${formatDate(record.plantedOn)}</strong></div><div><small>YEAR / BATCH</small><strong>${record.year}</strong></div><div><small>PARTICIPANTS</small><strong>${number(record.participants || 0)}</strong></div><div><small>TREE SPECIES &amp; QUANTITIES</small><strong>${escapeHtml(species)}</strong></div><div><small>SEEDLINGS PLANTED</small><strong>${number(record.quantity)}</strong></div><div><small>ALIVE / DEAD / REPLACED THIS VISIT</small><strong>${number(surviving)} / ${number(dead(record))} / ${number(replaced(record))}</strong></div><div><small>SURVIVAL RATE</small><strong>${survival.toFixed(1)}%</strong></div><div><small>MONITORING STATUS</small><strong>${escapeHtml(latestMonitoring(record)?.status || "Not Yet Monitored")}</strong></div></div><div class="field-wide monitoring-history"><h3>Monitoring history</h3>${history.length ? `<div class="table-scroll"><table><thead><tr><th>Monitoring date</th><th>Monitoring year</th><th>Alive</th><th>Dead</th><th>Replaced this visit</th><th>Rate</th><th>Status</th><th>Remarks</th></tr></thead><tbody>${history.map(row => `<tr><td>${formatDate(row.date)}</td><td>${monitoringYear(row)}</td><td>${number(row.surviving)}</td><td>${number(row.dead)}</td><td>${number(row.replaced ?? record.replaced ?? 0)}</td><td>${record.quantity ? (row.surviving / record.quantity * 100).toFixed(1) : "0.0"}%</td><td>${escapeHtml(row.status)}</td><td>${escapeHtml(row.remarks || "")}</td></tr>`).join("")}</tbody></table></div>` : `<p>No monitoring records yet.</p>`}</div>`;
+    const plantingPhoto = record.plantingPhoto
+      ? `<div class="activity-photo field-wide"><h3>Planting day photo</h3><a href="${escapeHtml(record.plantingPhoto)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(record.plantingPhoto)}" alt="Planting day for ${escapeHtml(record.activityId)}" loading="lazy"></a></div>`
+      : "";
+    const monitoringCards = history.map(row => {
+      const rate = record.quantity ? row.surviving / record.quantity * 100 : 0;
+      const photo = row.photo
+        ? `<a href="${escapeHtml(row.photo)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(row.photo)}" alt="Monitoring photo from ${formatDate(row.date)}" loading="lazy"><span>Open full-size photo ↗</span></a>`
+        : `<div class="monitoring-history-no-photo">No field photo was added for this update.</div>`;
+      return `<article class="monitoring-history-card"><header class="monitoring-history-card-heading"><div><small>MONITORING UPDATE</small><h4>${formatDate(row.date)}</h4><span>Monitoring year · ${monitoringYear(row)}</span></div><span class="status-tag">${escapeHtml(row.status)}</span></header><div class="monitoring-history-metrics"><div><small>Alive</small><strong>${number(row.surviving)}</strong></div><div><small>Dead</small><strong>${number(row.dead)}</strong></div><div><small>Replaced this visit</small><strong>${number(row.replaced ?? record.replaced ?? 0)}</strong></div><div><small>Survival rate</small><strong>${rate.toFixed(1)}%</strong></div></div><div class="monitoring-history-content"><div class="monitoring-history-remarks"><small>FIELD REMARKS</small><p>${escapeHtml(row.remarks || "No field remarks were added.")}</p></div><figure class="monitoring-history-photo"><small>FIELD PHOTO</small>${photo}</figure></div></article>`;
+    }).join("");
+    fields.innerHTML = `<div class="activity-detail-grid"><div><small>ACTIVITY ID</small><strong>${escapeHtml(record.activityId)}</strong></div><div><small>PLANTING ACTIVITY</small><strong>${escapeHtml(record.activityName)}</strong></div><div><small>LOCATION</small><strong>${escapeHtml(location?.siteName || "Deleted site")}</strong></div><div><small>PLANTING DATE</small><strong>${formatDate(record.plantedOn)}</strong></div><div><small>YEAR / BATCH</small><strong>${record.year}</strong></div><div><small>PARTICIPANTS</small><strong>${number(record.participants || 0)}</strong></div><div><small>TREE SPECIES &amp; QUANTITIES</small><strong>${escapeHtml(species)}</strong></div><div><small>SEEDLINGS PLANTED</small><strong>${number(record.quantity)}</strong></div><div><small>ALIVE / DEAD / REPLACED THIS VISIT</small><strong>${number(surviving)} / ${number(dead(record))} / ${number(replaced(record))}</strong></div><div><small>SURVIVAL RATE</small><strong>${survival.toFixed(1)}%</strong></div><div><small>MONITORING STATUS</small><strong>${escapeHtml(latestMonitoring(record)?.status || "Not Yet Monitored")}</strong></div></div>${plantingPhoto}<section class="field-wide monitoring-history"><h3>Monitoring history <span>${history.length} ${history.length === 1 ? "update" : "updates"}</span></h3>${history.length ? `<div class="monitoring-history-list">${monitoringCards}</div>` : `<p class="monitoring-history-empty">No monitoring records yet.</p>`}</section>`;
   } else if (kind === "monitoring") {
     $("#modalTitle").textContent = "Add tree monitoring record";
     $("#modalEyebrow").textContent = "REAL-TIME SURVIVAL MONITORING";
@@ -1363,10 +1479,14 @@ function renderModal(kind, item = null, directory = null) {
     ];
     $("#modalTitle").textContent = `${item.name} information profile`;
     $("#modalEyebrow").textContent = "TREE SPECIES INFORMATION";
-    const image = profile.image
-      ? `<img src="${escapeHtml(profile.image)}" alt="${escapeHtml(item.name)} tree" loading="lazy"><a href="${escapeHtml(profile.imageSource)}" target="_blank" rel="noopener noreferrer">Image source &amp; license</a>`
+    const primaryImage = item.primaryPhoto || profile.image;
+    const image = primaryImage
+      ? `<img src="${escapeHtml(primaryImage)}" alt="${escapeHtml(item.name)} tree" loading="lazy">${!item.primaryPhoto && profile.imageSource ? `<a href="${escapeHtml(profile.imageSource)}" target="_blank" rel="noopener noreferrer">Image source &amp; license</a>` : ""}`
       : `<svg aria-hidden="true"><use href="#i-tree"/></svg><span>Species illustration · photo not supplied</span>`;
-    fields.innerHTML = `<div class="species-profile field-wide"><div class="species-profile-illustration">${image}</div><div class="species-profile-heading"><h3>${escapeHtml(item.name)}</h3><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "Description pending verified reference.")}</p></div>${details.map(([title, detail]) => `<section><h4>${escapeHtml(title)}</h4><p>${escapeHtml(detail)}</p></section>`).join("")}<p class="species-profile-note">Growth, maturity, and lifespan estimates are not available in the linked overview and are not invented here. Confirm planting and harvesting decisions with CCIS or a qualified forestry office.</p>${(profile.sources || []).map(source => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a>`).join("")}</div>`;
+    const detailPhotos = (item.detailPhotos || []).length
+      ? `<section class="species-detail-gallery field-wide"><h4>Seedling, leaf, fruit &amp; growth-stage photos</h4><div class="species-detail-photos">${item.detailPhotos.map((photo, index) => `<a href="${escapeHtml(photo)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(photo)}" alt="${escapeHtml(item.name)} detail photo ${index + 1}" loading="lazy"></a>`).join("")}</div></section>`
+      : "";
+    fields.innerHTML = `<div class="species-profile field-wide"><div class="species-profile-illustration">${image}</div><div class="species-profile-heading"><h3>${escapeHtml(item.name)}</h3><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "Description pending verified reference.")}</p></div>${detailPhotos}${details.map(([title, detail]) => `<section><h4>${escapeHtml(title)}</h4><p>${escapeHtml(detail)}</p></section>`).join("")}<p class="species-profile-note">Growth, maturity, and lifespan estimates are not available in the linked overview and are not invented here. Confirm planting and harvesting decisions with CCIS or a qualified forestry office.</p>${(profile.sources || []).map(source => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a>`).join("")}</div>`;
   }
   $("#modalBackdrop").hidden = false;
   if (kind === "location") initializeLocationPicker(item);
@@ -1376,6 +1496,7 @@ function renderModal(kind, item = null, directory = null) {
 
 function closeModal() {
   closeLocationPickerMap();
+  revokeModalPreviewUrls();
   $("#modalBackdrop").hidden = true;
   $("#modalForm").reset();
   state.modal = null;
@@ -1392,13 +1513,15 @@ function formValues(form) {
 async function saveModal(event) {
   event.preventDefault();
   if (!state.modal) return;
+  const modal = state.modal;
+  const form = event.currentTarget;
   $$(".field-error", $("#modalFields")).forEach(error => {
     error.textContent = "";
     error.hidden = true;
   });
   $$("#modalFields [aria-invalid='true']").forEach(control => control.setAttribute("aria-invalid", "false"));
-  const { kind, item } = state.modal;
-  const value = formValues(event.currentTarget);
+  const { kind, item } = modal;
+  const value = formValues(form);
   if (kind === "record") {
     const seedlingError = $("#seedlingEntryError");
     const seedlingRows = $$(".seedling-entry", $("#modalFields")).map(row => ({
@@ -1644,6 +1767,7 @@ function bindEvents() {
   });
   $("#modalFields").addEventListener("change", event => {
     clearFieldError(event.target);
+    if (event.target.type === "file") previewSelectedPhotos(event.target);
     if (event.target.name === "seedlingSpecies") updateSeedlingSpeciesPreviews();
     if (["latitude", "longitude"].includes(event.target.name)) updateLocationPickerFromInputs();
     if (event.target.name === "recordId") updateMonitoringSelection();
@@ -1653,6 +1777,12 @@ function bindEvents() {
   });
   $("#modalFields").addEventListener("click", event => {
     if (event.target.closest("#useCurrentLocation")) useCurrentLocation();
+    const removeDetailPhoto = event.target.closest("[data-remove-detail-photo]");
+    if (removeDetailPhoto && state.modal?.kind === "species") {
+      const index = Number(removeDetailPhoto.dataset.removeDetailPhoto);
+      if (!state.modal.removedDetailPhotos.includes(index)) state.modal.removedDetailPhotos.push(index);
+      removeDetailPhoto.closest(".image-upload-item").remove();
+    }
     if (event.target.closest("#addSeedlingEntry")) {
       $("#seedlingRows").insertAdjacentHTML("beforeend", seedlingRowMarkup());
       updateSeedlingTotal();
@@ -1723,16 +1853,15 @@ function bindEvents() {
       showToast(`Settings save failed: ${error.message}`, true);
     }
   });
-  $$(".map-view-button").forEach(button => button.addEventListener("click", () => {
-    state.mapView = button.dataset.mapView;
-    $$(".map-view-button").forEach(item => item.classList.toggle("active", item === button));
+  $$(".map-category-button").forEach(button => button.addEventListener("click", () => {
+    state.mapFilters.category = button.dataset.mapCategory;
     renderLocations();
   }));
   $("#mapYearFilter")?.addEventListener("change", event => { state.mapFilters.year = event.target.value; renderLocations(); });
   $("#mapDateFilter")?.addEventListener("change", event => { state.mapFilters.exactDate = event.target.value; renderLocations(); });
   $("#mapLocationFilter")?.addEventListener("change", event => { state.mapFilters.locationId = event.target.value; renderLocations(); });
   $("#resetMapFilters")?.addEventListener("click", () => {
-    state.mapFilters = { year: "", exactDate: "", locationId: "" };
+    state.mapFilters = { year: "", exactDate: "", locationId: "", category: "all" };
     ["mapYearFilter", "mapDateFilter", "mapLocationFilter"].forEach(id => {
       if ($(`#${id}`)) $(`#${id}`).value = "";
     });
@@ -1791,6 +1920,9 @@ function bindEvents() {
     if (data.viewSpecies) openModal("speciesInfo", state.species.find(item => item.id === Number(data.viewSpecies)));
     if (data.viewRecord && state.currentUser?.role === "Administrator") openModal("activity", state.records.find(item => item.id === Number(data.viewRecord)));
     if (data.monitorRecord && state.currentUser?.role === "Administrator") openModal("monitoring", state.records.find(item => item.id === Number(data.monitorRecord)));
+    if (data.viewMonitoringHistory && state.currentUser?.role === "Administrator") {
+      openMonitoringHistory(state.records.find(item => item.id === Number(data.viewMonitoringHistory)));
+    }
     if (data.export === "PDF") exportReportPdf();
     if (data.export === "CSV") exportReportCsv();
   });
