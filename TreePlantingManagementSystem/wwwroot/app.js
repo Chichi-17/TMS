@@ -1,26 +1,16 @@
 const state = {
-  records: [
-    { id: 1, activityId: "GB-001", activityName: "Cansuso Community Reforestation", plantedOn: "2024-06-12", year: 2024, locationId: 1, speciesId: 1, quantity: 500, participants: 30, alive: 420, dead: 80, replaced: 0, monitoringStatus: "Monitored", notes: "Initial community planting day", monitoringHistory: [{ date: "2025-06-12", surviving: 420, dead: 80, replaced: 0, status: "Monitored", remarks: "First annual survival count." }] },
-    { id: 2, activityId: "GB-002", activityName: "East Ridge Riverbank Restoration", plantedOn: "2024-08-04", year: 2024, locationId: 2, speciesId: 2, quantity: 280, participants: 22, alive: 225, dead: 45, replaced: 10, monitoringStatus: "Needs Follow-up", notes: "Riverbank rehabilitation", monitoringHistory: [{ date: "2025-08-04", surviving: 235, dead: 45, replaced: 10, status: "Needs Follow-up", remarks: "Replacement seedlings requested." }] },
-    { id: 3, activityId: "GB-003", activityName: "Community Greenbelt Establishment", plantedOn: "2023-06-16", year: 2023, locationId: 3, speciesId: 3, quantity: 350, participants: 18, alive: 245, dead: 95, replaced: 10, monitoringStatus: "Monitored", notes: "Watershed restoration", monitoringHistory: [{ date: "2024-06-16", surviving: 255, dead: 95, replaced: 10, status: "Monitored", remarks: "Steady growth after rainy season." }] },
-    { id: 4, activityId: "GB-004", activityName: "Cansuso School Grounds Planting", plantedOn: "2025-03-22", year: 2025, locationId: 1, speciesId: 1, quantity: 420, participants: 35, alive: 390, dead: 30, replaced: 0, monitoringStatus: "Monitored", notes: "School grounds and nearby trail", monitoringHistory: [{ date: "2025-09-22", surviving: 390, dead: 30, replaced: 0, status: "Monitored", remarks: "Good establishment across the trail." }] }
-  ],
-  locations: [
-    { id: 1, siteName: "Riverside Reforestation", barangay: "Barangay Cansuso", municipality: "Cavinti", regionCode: "0400000000", region: "Region IV-A (CALABARZON)", provinceCode: "0403400000", province: "Laguna", cityMunicipalityCode: "0403407000", barangayCode: "0403407005", latitude: 14.5995, longitude: 120.9842 },
-    { id: 2, siteName: "East Ridge Watershed", barangay: "Barangay Sumucab", municipality: "Cavinti", regionCode: "0400000000", region: "Region IV-A (CALABARZON)", provinceCode: "0403400000", province: "Laguna", cityMunicipalityCode: "0403407000", barangayCode: "0403407018", latitude: 15.1450, longitude: 120.5887 },
-    { id: 3, siteName: "Community Greenbelt", barangay: "Barangay Deizmo", municipality: "", latitude: 13.6218, longitude: 123.1948 }
-  ],
-  species: [
-    { id: 1, name: "Narra", scientificName: "Pterocarpus indicus", description: "Native hardwood suited to lowland restoration and community planting." },
-    { id: 2, name: "Mahogany", scientificName: "Swietenia macrophylla", description: "Fast-growing shade tree used in managed reforestation areas." },
-    { id: 3, name: "Molave", scientificName: "Vitex parviflora", description: "Drought-tolerant native species for slopes and watershed recovery." }
-  ],
-  programGoal: 2000,
-  activity: [
-    { type: "monitoring", title: "Survival monitoring recorded", detail: "GB-003 · Community Greenbelt", occurredAt: "2026-11-27T09:00:00" },
-    { type: "planting", title: "Planting batch recorded", detail: "420 Narra · Riverside Reforestation", occurredAt: "2025-03-22T09:00:00" },
-    { type: "planting", title: "Planting batch recorded", detail: "280 Mahogany · East Ridge Watershed", occurredAt: "2024-08-04T09:00:00" }
-  ],
+  currentUser: null,
+  appEventsBound: false,
+  participationIds: [],
+  upcomingActivities: [],
+  participations: [],
+  calendarMonth: new Date(new Date().getFullYear(), new Date().getMonth(), 1),
+  records: [],
+  locations: [],
+  species: [],
+  programGoal: null,
+  activity: [],
+  profile: null,
   filters: { year: "", locationId: "" },
   reportFilters: { type: "annual", year: "", locationId: "", speciesId: "", plantingDate: "", monitoringDate: "", monitoringYear: "", status: "" },
   mapView: "pins",
@@ -34,7 +24,7 @@ const state = {
   heatLayer: null,
   locationPickerMap: null,
   locationPickerMarker: null,
-  nextId: 20,
+  nextId: 1,
   toastTimer: null
 };
 
@@ -43,6 +33,93 @@ const $$ = (selector, root = document) => [...root.querySelectorAll(selector)];
 const directLocalitiesCode = "__direct_localities__";
 let psgcDirectory = null;
 let psgcDirectoryPromise = null;
+
+async function apiRequest(path, options = {}) {
+  const headers = new Headers(options.headers || {});
+  if (options.body !== undefined) headers.set("Content-Type", "application/json");
+  const response = await fetch(path, { ...options, headers });
+  const contentType = response.headers.get("content-type") || "";
+  const result = response.status === 204
+    ? null
+    : contentType.includes("json")
+      ? await response.json()
+      : await response.text();
+  if (!response.ok) {
+    const message = result && typeof result === "object"
+      ? result.detail || result.title
+      : result;
+    throw new Error(message || `Request failed with status ${response.status}.`);
+  }
+  return result;
+}
+
+async function reloadBackendData() {
+  const isVolunteer = state.currentUser?.role === "Volunteer";
+  const [records, locations, species] = await Promise.all([
+    apiRequest(isVolunteer ? "/api/volunteer/dashboard-activities" : "/api/planting-activities"),
+    apiRequest("/api/planting-locations"),
+    apiRequest("/api/tree-species")
+  ]);
+  state.records = isVolunteer ? records.map(toDashboardRecord) : records;
+  state.locations = locations;
+  state.species = species;
+  state.nextId = state.records.reduce((maximum, record) => Math.max(maximum, Number(record.id)), 0) + 1;
+  if (state.currentUser?.role === "Administrator") {
+    const [activity, profile] = await Promise.all([
+      apiRequest("/api/activity?limit=8"),
+      apiRequest("/api/program-profile")
+    ]);
+    state.activity = activity;
+    state.profile = profile;
+    state.programGoal = profile.programGoal;
+    populateSettingsForm(profile);
+  } else {
+    const [upcomingActivities, participations, profile] = await Promise.all([
+      apiRequest("/api/volunteer/activities"),
+      apiRequest("/api/volunteer/participations"),
+      apiRequest("/api/program-profile")
+    ]);
+    state.upcomingActivities = upcomingActivities;
+    state.participations = participations;
+    state.participationIds = participations.map(item => item.plantingActivityId);
+    state.programGoal = profile.programGoal;
+  }
+}
+
+function toDashboardRecord(activity) {
+  const monitoringHistory = activity.latestMonitoringDate ? [{
+    date: activity.latestMonitoringDate,
+    monitoringYear: Number(String(activity.latestMonitoringDate).slice(0, 4)),
+    surviving: activity.living || 0,
+    dead: activity.dead || 0,
+    replaced: activity.replaced || 0,
+    status: activity.monitoringStatus || "Monitored"
+  }] : [];
+  return {
+    id: activity.id,
+    activityId: activity.activityId,
+    activityName: activity.activityName,
+    plantedOn: activity.activityDate,
+    year: activity.year,
+    locationId: activity.locationId,
+    participants: activity.participants,
+    quantity: activity.quantity,
+    seedlings: activity.species.map(item => ({ speciesId: item.speciesId, quantity: item.quantity, name: item.name })),
+    monitoringHistory
+  };
+}
+
+function populateSettingsForm(profile) {
+  const form = $("#settingsForm");
+  if (!form || !profile) return;
+  form.elements.programName.value = profile.programName;
+  form.elements.lead.value = profile.lead;
+  form.elements.municipality.value = profile.municipality;
+  form.elements.programGoal.value = profile.programGoal;
+  const years = [...new Set([profile.reportingYear, new Date().getFullYear(), profile.reportingYear - 1, profile.reportingYear - 2])].sort((a, b) => b - a);
+  form.elements.reportingYear.innerHTML = years.map(year => `<option value="${year}">${year}</option>`).join("");
+  form.elements.reportingYear.value = String(profile.reportingYear);
+}
 
 const speciesProfiles = {
   Narra: {
@@ -142,11 +219,6 @@ const replaced = record => Number(latestMonitoring(record)?.replaced ?? record.r
 const activitySpecies = record => seedlingsFor(record).map(item => speciesById(item.speciesId)?.name || "Deleted species").join(", ");
 const activeRecords = () => state.records;
 
-function addActivity(type, title, detail) {
-  state.activity.unshift({ type, title, detail, occurredAt: new Date().toISOString() });
-  state.activity = state.activity.slice(0, 8);
-}
-
 function showToast(message, error = false) {
   const toast = $("#toast");
   toast.textContent = message;
@@ -184,6 +256,12 @@ function renderFilters() {
 
 function renderDashboard() {
   updateDashboardGreeting();
+  const isVolunteer = state.currentUser?.role === "Volunteer";
+  $("#volunteerCalendarPanel").hidden = !isVolunteer;
+  $("#dashboardRecentMonitoringPanel").hidden = isVolunteer;
+  $("#dashboardMapIntro").textContent = isVolunteer
+    ? "Activities with recorded coordinates, planting dates, and tree species."
+    : "Activities with recorded coordinates; pins list each planting Activity ID and its latest monitoring data.";
   const records = filteredRecords();
   const totals = records.reduce((sum, record) => ({
     planted: sum.planted + Number(record.quantity), living: sum.living + living(record), dead: sum.dead + dead(record)
@@ -196,19 +274,26 @@ function renderDashboard() {
   $("#totalMonitored").textContent = number(records.filter(record => latestMonitoring(record)).length);
 
   const programPlanted = activeRecords().reduce((sum, record) => sum + Number(record.quantity), 0);
-  const goalProgress = Math.min(100, programPlanted / state.programGoal * 100);
-  const goalRemaining = Math.max(0, state.programGoal - programPlanted);
-  $("#goalTarget").textContent = number(state.programGoal);
+  const programGoal = Number(state.programGoal);
+  const hasProgramGoal = Number.isFinite(programGoal) && programGoal > 0;
+  const goalProgress = hasProgramGoal ? Math.min(100, programPlanted / programGoal * 100) : 0;
+  const goalRemaining = hasProgramGoal ? Math.max(0, programGoal - programPlanted) : 0;
+  $("#goalTarget").textContent = hasProgramGoal ? number(programGoal) : "Unavailable";
   $("#goalPlanted").textContent = number(programPlanted);
-  $("#goalProgressPercent").textContent = `${goalProgress.toFixed(1)}%`;
-  $("#goalProgressText").textContent = goalRemaining
-    ? `${number(goalRemaining)} more trees to reach the sample goal.`
-    : programPlanted === state.programGoal
-      ? "Sample planting goal reached."
-      : `${number(programPlanted - state.programGoal)} trees above the sample goal.`;
+  $("#goalProgressPercent").textContent = hasProgramGoal ? `${goalProgress.toFixed(1)}%` : "—";
+  $("#goalProgressText").textContent = !hasProgramGoal
+    ? "Program goal is unavailable until backend data loads."
+    : goalRemaining
+    ? `${number(goalRemaining)} more trees to reach the program goal.`
+    : programPlanted === programGoal
+      ? "Program planting goal reached."
+      : `${number(programPlanted - programGoal)} trees above the program goal.`;
   $("#goalProgressFill").style.width = `${goalProgress}%`;
-  $("#goalProgressBar").setAttribute("aria-valuenow", String(Math.min(programPlanted, state.programGoal)));
-  $("#goalProgressBar").setAttribute("aria-valuetext", `${number(programPlanted)} trees planted of ${number(state.programGoal)} sample goal (${goalProgress.toFixed(1)}%).`);
+  $("#goalProgressBar").setAttribute("aria-valuemax", String(hasProgramGoal ? programGoal : 1));
+  $("#goalProgressBar").setAttribute("aria-valuenow", String(hasProgramGoal ? Math.min(programPlanted, programGoal) : 0));
+  $("#goalProgressBar").setAttribute("aria-valuetext", hasProgramGoal
+    ? `${number(programPlanted)} trees planted of ${number(programGoal)} program goal (${goalProgress.toFixed(1)}%).`
+    : "Program goal unavailable.");
   renderActivity();
 
   const years = [...new Set(records.map(record => Number(record.year)))].sort((a, b) => a - b);
@@ -252,9 +337,13 @@ function renderDashboard() {
   const latestNote = records.map(record => ({ record, monitoring: latestMonitoring(record) }))
     .filter(item => item.monitoring)
     .sort((a, b) => b.monitoring.date.localeCompare(a.monitoring.date))[0];
-  $("#dashboardNoteTitle").textContent = latestNote ? `${latestNote.record.activityId} · ${latestNote.record.activityName}` : "No monitoring yet";
-  $("#dashboardNoteText").textContent = latestNote?.monitoring.remarks || "Monitoring observations will appear here after the first update.";
-  $("#dashboardNoteMeta").textContent = latestNote
+  $("#dashboardNoteTitle").textContent = isVolunteer
+    ? "Planting program progress"
+    : latestNote ? `${latestNote.record.activityId} · ${latestNote.record.activityName}` : "No monitoring yet";
+  $("#dashboardNoteText").textContent = isVolunteer
+    ? "Explore upcoming planting days and see your selected dates in the calendar."
+    : latestNote?.monitoring.remarks || "Monitoring observations will appear here after the first update.";
+  $("#dashboardNoteMeta").textContent = !isVolunteer && latestNote
     ? `${formatDate(latestNote.monitoring.date)} · ${locationById(latestNote.record.locationId)?.siteName || "Deleted site"}`
     : "";
   const recent = [...records].sort((a, b) => b.plantedOn.localeCompare(a.plantedOn)).slice(0, 6);
@@ -265,6 +354,7 @@ function renderDashboard() {
     return `<tr><td><strong>${escapeHtml(record.activityId)}</strong></td><td>${escapeHtml(record.activityName)}</td><td>${escapeHtml(location?.siteName || "Deleted site")}</td><td>${formatDate(record.plantedOn)}</td><td>${latest ? formatDate(latest.date) : "Not monitored"}</td><td>${record.year}</td><td>${number(record.quantity)} · ${escapeHtml(activitySpecies(record))}</td><td><span class="status-tag">${escapeHtml(currentStatus)}</span></td></tr>`;
   }).join("") : `<tr><td colspan="8" class="empty-cell">No planting activities match the selected filters.</td></tr>`;
   renderDashboardMap(records);
+  if (isVolunteer) renderVolunteerCalendar();
 }
 
 function updateDashboardGreeting() {
@@ -278,6 +368,7 @@ function updateDashboardGreeting() {
 function renderDashboardMap(records = filteredRecords()) {
   const element = $("#dashboardMap");
   if (!element || !window.L) return;
+  const isVolunteer = state.currentUser?.role === "Volunteer";
   const sites = [...new Map(records
     .map(record => ({ record, location: locationById(record.locationId) }))
     .filter(item => hasCoordinates(item.location))
@@ -294,9 +385,12 @@ function renderDashboardMap(records = filteredRecords()) {
   for (const { location } of sites) {
     const activities = records.filter(record => Number(record.locationId) === Number(location.id));
     const activityList = activities.map(record => {
+      const speciesAndQuantities = seedlingsFor(record).map(seedling => `${speciesById(seedling.speciesId)?.name || seedling.name || "Tree"} ${number(seedling.quantity)}`).join(", ");
+      if (isVolunteer) {
+        return `<li><strong>${escapeHtml(record.activityId)}</strong> · ${escapeHtml(record.activityName)} · ${formatDate(record.plantedOn)} · ${number(record.quantity)} seedlings (${escapeHtml(speciesAndQuantities)})</li>`;
+      }
       const latest = latestMonitoring(record);
       const rate = record.quantity ? living(record) / record.quantity * 100 : 0;
-      const speciesAndQuantities = seedlingsFor(record).map(seedling => `${speciesById(seedling.speciesId)?.name || "Deleted species"} ${number(seedling.quantity)}`).join(", ");
       return `<li><strong>${escapeHtml(record.activityId)}</strong> · ${escapeHtml(record.activityName)} · ${formatDate(record.plantedOn)} · ${record.year} batch · ${number(record.quantity)} seedlings (${escapeHtml(speciesAndQuantities)}) · Latest: ${latest ? `${formatDate(latest.date)}, ${number(living(record))} alive, ${number(dead(record))} dead, ${number(replaced(record))} replaced this visit (${rate.toFixed(1)}%)` : "Not Yet Monitored"} <button type="button" class="activity-popup-button" data-view-record="${record.id}">View details</button></li>`;
     }).join("");
     const marker = L.marker([Number(location.latitude), Number(location.longitude)]);
@@ -327,26 +421,70 @@ function renderActivity() {
           ? `${Math.floor(elapsed / 3600000)}h ago`
           : formatDate(entry.occurredAt, { month: "short", day: "numeric", year: "numeric" });
     return `<li class="activity-item"><span class="activity-icon ${escapeHtml(entry.type)}"><svg aria-hidden="true"><use href="#${icons[entry.type] || "i-leaf"}"/></svg></span><div class="activity-copy"><strong>${escapeHtml(entry.title)}</strong><p>${escapeHtml(entry.detail)}</p></div><time datetime="${escapeHtml(entry.occurredAt)}">${timeLabel}</time></li>`;
-  }).join("") : `<li class="activity-empty"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>Activity from this session will appear here.</span></li>`;
+  }).join("") : `<li class="activity-empty"><svg aria-hidden="true"><use href="#i-sprout"/></svg><span>Saved workspace activity will appear here.</span></li>`;
 }
 
-function trackSavedActivity(kind, item, value) {
-  if (kind === "record") {
-    const record = item || state.records[state.records.length - 1];
-    const location = locationById(record.locationId);
-    addActivity("planting", `Planting activity ${item ? "updated" : "added"}`, `${record.activityId} · ${number(record.quantity)} seedlings · ${location?.siteName || "Deleted site"}`);
-  } else if (kind === "location") {
-    addActivity("location", `Planting location ${item ? "updated" : "added"}`, `${value.siteName} · ${value.barangay}`);
-  } else if (kind === "species") {
-    addActivity("species", `Tree species ${item ? "updated" : "added"}`, value.scientificName ? `${value.name} · ${value.scientificName}` : value.name);
-  } else if (kind === "monitoring") {
-    const record = state.records.find(row => row.id === Number(value.recordId));
-    const location = record && locationById(record.locationId);
-    addActivity("monitoring", "Monitoring update recorded", `${record?.activityId || "Activity"} · ${location?.siteName || "Location unavailable"} · ${formatDate(value.monitoringDate)} · ${number(value.surviving)} alive, ${number(value.dead)} dead, ${number(value.replaced)} replaced this visit · ${value.status}`);
+function renderVolunteerCalendar() {
+  const month = state.calendarMonth;
+  const year = month.getFullYear();
+  const monthIndex = month.getMonth();
+  const firstDayOffset = (new Date(year, monthIndex, 1).getDay() + 6) % 7;
+  const dayCount = new Date(year, monthIndex + 1, 0).getDate();
+  const cellCount = Math.ceil((firstDayOffset + dayCount) / 7) * 7;
+  const today = new Date();
+  const todayKey = `${today.getFullYear()}-${String(today.getMonth() + 1).padStart(2, "0")}-${String(today.getDate()).padStart(2, "0")}`;
+  const eventsByDate = new Map();
+  for (const activity of state.participations) {
+    const date = String(activity.activityDate).slice(0, 10);
+    if (!eventsByDate.has(date)) eventsByDate.set(date, []);
+    eventsByDate.get(date).push(activity);
   }
+  $("#volunteerCalendarMonth").textContent = month.toLocaleDateString(undefined, { month: "long", year: "numeric" });
+  $("#volunteerCalendarGrid").innerHTML = Array.from({ length: cellCount }, (_, index) => {
+    const date = new Date(year, monthIndex, index - firstDayOffset + 1);
+    const dateKey = `${date.getFullYear()}-${String(date.getMonth() + 1).padStart(2, "0")}-${String(date.getDate()).padStart(2, "0")}`;
+    const events = eventsByDate.get(dateKey) || [];
+    const inMonth = date.getMonth() === monthIndex;
+    const isToday = dateKey === todayKey;
+    const eventDetails = events.map(activity =>
+      `${formatDate(activity.activityDate)} — ${activity.activityName}, ${activity.locationName}, ${activity.barangay}`).join("\n");
+    const label = `${date.toLocaleDateString(undefined, { weekday: "long", month: "long", day: "numeric", year: "numeric" })}${events.length ? `; ${eventDetails.replace(/\n/g, "; ")}` : ""}`;
+    return `<button type="button" class="calendar-day${inMonth ? "" : " outside-month"}${isToday ? " today" : ""}${events.length ? " has-activities" : ""}"${events.length ? ` title="${escapeHtml(eventDetails)}"` : ""} aria-label="${escapeHtml(label)}">${date.getDate()}${events.length ? `<span class="calendar-day-dot" aria-hidden="true"></span>` : ""}</button>`;
+  }).join("");
+
+  const activities = [...state.participations].sort((a, b) => a.activityDate.localeCompare(b.activityDate));
+  $("#volunteerCalendarAgenda").innerHTML = activities.length
+    ? `<div class="volunteer-agenda-list">${activities.map(activity => `<article class="volunteer-agenda-item"><strong>${escapeHtml(activity.activityName)}</strong><span>${formatDate(activity.activityDate)} · ${escapeHtml(activity.locationName)}, ${escapeHtml(activity.barangay)}</span></article>`).join("")}</div>`
+    : `<p class="volunteer-agenda-empty">No activities selected yet. Join an upcoming activity from the masterlist.</p>`;
+}
+
+function renderVolunteerActivities() {
+  const query = ($("#volunteerActivitySearch")?.value || "").trim().toLowerCase();
+  const activities = state.upcomingActivities.filter(activity =>
+    !query || `${activity.activityId} ${activity.activityName} ${activity.locationName} ${activity.barangay} ${activity.species.map(item => item.name).join(" ")}`.toLowerCase().includes(query));
+  const joinedCount = state.upcomingActivities.filter(activity => activity.isParticipating).length;
+  $("#upcomingActivitySummary").textContent =
+    `${activities.length} upcoming ${activities.length === 1 ? "activity" : "activities"}${joinedCount ? ` · You joined ${joinedCount}` : ""}`;
+  $("#volunteerActivityCards").innerHTML = activities.length
+    ? activities.map(activity => {
+      const species = activity.species.map(item => `${item.name} (${number(item.quantity)})`).join(", ");
+      return `<article class="volunteer-activity-card"><div><p>${escapeHtml(activity.activityId)}</p><h3>${escapeHtml(activity.activityName)}</h3></div><div class="volunteer-activity-meta"><span><small>Date</small>${formatDate(activity.activityDate)}</span><span><small>Location</small>${escapeHtml(activity.locationName)}, ${escapeHtml(activity.barangay)}</span><span><small>Tree species</small>${escapeHtml(species || "To be announced")}</span><span><small>Seedlings</small>${number(activity.quantity)}</span></div><button type="button" class="button ${activity.isParticipating ? "button-quiet" : "button-primary"}" data-participation="${activity.id}" data-joined="${activity.isParticipating}">${activity.isParticipating ? "Leave activity" : "Join activity"}</button></article>`;
+    }).join("")
+    : `<div class="empty-state">${query ? "No upcoming activities match your search." : "No upcoming activities are available yet. The administrator will publish activities here."}</div>`;
 }
 
 function renderRecords() {
+  const isVolunteer = state.currentUser?.role === "Volunteer";
+  $("#volunteerActivitiesPanel").hidden = !isVolunteer;
+  $("#page-records .table-panel").hidden = isVolunteer;
+  $("#recordPageTitle").textContent = isVolunteer ? "Upcoming volunteer activities" : "Activity masterlist";
+  $("#recordPageIntro").textContent = isVolunteer
+    ? "Choose an activity organized by the administrator and sign up to participate."
+    : "Each planting activity is tracked separately, including activities at the same site.";
+  if (isVolunteer) {
+    renderVolunteerActivities();
+    return;
+  }
   const search = $("#recordSearch")?.value || "";
   const sortValues = {
     activityId: record => record.activityId,
@@ -378,12 +516,13 @@ function renderRecords() {
     button.querySelector("span").textContent = active ? (direction === 1 ? "↑" : "↓") : "↕";
     button.setAttribute("aria-label", `Sort by ${button.firstChild.textContent.trim()}, ${active ? (direction === 1 ? "ascending" : "descending") : "not sorted"}`);
   });
-  $("#recordSummary").textContent = `${rows.length} visible planting activit${rows.length === 1 ? "y" : "ies"} · session demo data`;
+  $("#recordSummary").textContent = `${rows.length} visible planting activit${rows.length === 1 ? "y" : "ies"} · database records`;
   $("#recordRows").innerHTML = rows.length ? rows.map(record => {
     const species = activitySpecies(record);
     const location = locationById(record.locationId);
     const latest = latestMonitoring(record);
-    return `<tr><td>${escapeHtml(record.activityId)}</td><td>${escapeHtml(record.activityName)}</td><td>${escapeHtml(`${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`)}</td><td>${formatDate(record.plantedOn)}</td><td>${record.year}</td><td>${number(record.participants)}</td><td>${number(record.quantity)}</td><td>${escapeHtml(species)}</td><td><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></td><td>${latest ? formatDate(latest.date) : "—"}</td><td class="record-actions-cell"><div class="row-actions"><button class="mini-button" title="View monitoring history" aria-label="View ${escapeHtml(record.activityId)} details and monitoring history" data-view-record="${record.id}">View</button><button class="mini-button" title="Edit activity" aria-label="Edit ${escapeHtml(record.activityId)} activity" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button></div></td></tr>`;
+    const actionCell = `<div class="row-actions"><button class="mini-button" title="View monitoring history" aria-label="View ${escapeHtml(record.activityId)} details and monitoring history" data-view-record="${record.id}">View</button><button class="mini-button" title="Edit activity" aria-label="Edit ${escapeHtml(record.activityId)} activity" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button></div>`;
+    return `<tr><td>${escapeHtml(record.activityId)}</td><td>${escapeHtml(record.activityName)}</td><td>${escapeHtml(`${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`)}</td><td>${formatDate(record.plantedOn)}</td><td>${record.year}</td><td>${number(record.participants)}</td><td>${number(record.quantity)}</td><td>${escapeHtml(species)}</td><td><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></td><td>${latest ? formatDate(latest.date) : "—"}</td><td class="record-actions-cell">${actionCell}</td></tr>`;
   }).join("") : `<tr><td colspan="11" class="empty-cell">No matching activities.</td></tr>`;
 }
 
@@ -408,12 +547,14 @@ function renderBatches() {
 function renderLocations() {
   const locations = state.locations;
   const records = mapFilteredRecords();
+  const isVolunteer = state.currentUser?.role === "Volunteer";
   $("#siteCountLabel").textContent = `${records.length} planting activit${records.length === 1 ? "y" : "ies"} matching filters`;
   $("#siteList").innerHTML = records.map(record => {
     const location = locationById(record.locationId);
     const species = activitySpecies(record);
     const survival = record.quantity ? living(record) / record.quantity * 100 : 0;
-    return `<article class="site-item"><span class="site-pin" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(record.activityId)} · ${escapeHtml(record.activityName || location?.siteName || "Planting activity")}</strong><small>${escapeHtml(location?.siteName || "Deleted site")} · ${formatDate(record.plantedOn)} · ${escapeHtml(species)}</small></span><div class="site-item-meta"><span class="site-trees"><strong>${number(record.quantity)}</strong> trees</span><span class="site-survival">${survival.toFixed(1)}% living</span><button class="activity-view-button" type="button" aria-label="View ${escapeHtml(record.activityId)} activity details" data-view-record="${record.id}">Details <span aria-hidden="true">→</span></button></div></article>`;
+    const adminDetails = isVolunteer ? "" : `<span class="site-survival">${survival.toFixed(1)}% living</span><button class="activity-view-button" type="button" aria-label="View ${escapeHtml(record.activityId)} activity details" data-view-record="${record.id}">Details <span aria-hidden="true">→</span></button>`;
+    return `<article class="site-item"><span class="site-pin" aria-hidden="true"><svg><use href="#i-pin"/></svg></span><span class="site-details"><strong>${escapeHtml(record.activityId)} · ${escapeHtml(record.activityName || location?.siteName || "Planting activity")}</strong><small>${escapeHtml(location?.siteName || "Deleted site")} · ${formatDate(record.plantedOn)} · ${escapeHtml(species)}</small></span><div class="site-item-meta"><span class="site-trees"><strong>${number(record.quantity)}</strong> trees</span>${adminDetails}</div></article>`;
   }).join("") || `<div class="empty-state">No planting activities match these filters.</div>`;
   const yearSelect = $("#mapYearFilter");
   if (yearSelect && !yearSelect.dataset.ready) {
@@ -476,7 +617,9 @@ function renderMap() {
     const survival = record.quantity ? surviving / record.quantity * 100 : 0;
     const latest = latestMonitoring(record);
     const marker = L.marker([Number(site.latitude), Number(site.longitude)]);
-    marker.bindPopup(`<div class="activity-popup"><small>ACTIVITY ${escapeHtml(record.activityId)}</small><strong>${escapeHtml(record.activityName || site.siteName)}</strong><span><b>Location:</b> ${escapeHtml(`${site.siteName}, ${site.barangay}`)}</span><span><b>Planting date:</b> ${formatDate(record.plantedOn)} · ${record.year} batch</span><span><b>Participants:</b> ${number(record.participants || 0)}</span><span><b>Species &amp; quantities:</b> ${escapeHtml(species)}</span><span><b>Status:</b> ${escapeHtml(latest?.status || "Not Yet Monitored")}</span><span><b>Latest monitoring:</b> ${latest ? formatDate(latest.date) : "Not yet monitored"}</span><span><b>Tree status:</b> ${number(surviving)} alive, ${number(dead(record))} dead, ${number(replaced(record))} replaced this visit (${survival.toFixed(1)}% survival)</span><button type="button" class="activity-popup-button" data-view-record="${record.id}">View activity details</button></div>`);
+    const monitoringDetails = state.currentUser?.role === "Volunteer" ? "" :
+      `<span><b>Status:</b> ${escapeHtml(latest?.status || "Not Yet Monitored")}</span><span><b>Latest monitoring:</b> ${latest ? formatDate(latest.date) : "Not yet monitored"}</span><span><b>Tree status:</b> ${number(surviving)} alive, ${number(dead(record))} dead, ${number(replaced(record))} replaced this visit (${survival.toFixed(1)}% survival)</span><button type="button" class="activity-popup-button" data-view-record="${record.id}">View activity details</button>`;
+    marker.bindPopup(`<div class="activity-popup"><small>ACTIVITY ${escapeHtml(record.activityId)}</small><strong>${escapeHtml(record.activityName || site.siteName)}</strong><span><b>Location:</b> ${escapeHtml(`${site.siteName}, ${site.barangay}`)}</span><span><b>Planting date:</b> ${formatDate(record.plantedOn)} · ${record.year} batch</span><span><b>Participants:</b> ${number(record.participants || 0)}</span><span><b>Species &amp; quantities:</b> ${escapeHtml(species)}</span>${monitoringDetails}</div>`);
     state.markers.addLayer(marker);
   }
   const showPins = state.mapView !== "heat";
@@ -615,7 +758,10 @@ function renderSpecies() {
     const planted = activeRecords().reduce((sum, record) => sum + seedlingsFor(record)
       .filter(seedling => Number(seedling.speciesId) === item.id)
       .reduce((speciesTotal, seedling) => speciesTotal + Number(seedling.quantity), 0), 0);
-    return `<article class="species-card"><div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span><div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete species" aria-label="Delete species" data-delete-species="${item.id}"><svg><use href="#i-trash"/></svg></button></div></div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div><button class="button button-outline species-profile-button" type="button" data-view-species="${item.id}">View information profile</button></article>`;
+    const adminActions = state.currentUser?.role === "Administrator"
+      ? `<div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete species" aria-label="Delete species" data-delete-species="${item.id}"><svg><use href="#i-trash"/></svg></button></div>`
+      : "";
+    return `<article class="species-card"><div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span>${adminActions}</div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div><button class="button button-outline species-profile-button" type="button" data-view-species="${item.id}">View information profile</button></article>`;
   }).join("") || `<article class="panel empty-state">No species in the catalog.</article>`;
 }
 
@@ -786,7 +932,7 @@ function renderReport() {
   const summary = reportSummary();
   $("#reportTitle").textContent = summary.title;
   $("#reportTableTitle").textContent = summary.title;
-  $("#reportSummaryText").textContent = `${summary.rows.length} rows · current in-session prototype data`;
+  $("#reportSummaryText").textContent = `${summary.rows.length} rows · saved program data`;
   $("#reportHeaders").innerHTML = summary.columns.map(column => `<th>${escapeHtml(column)}</th>`).join("");
   $("#reportRows").innerHTML = summary.rows.length
     ? summary.rows.map(row => `<tr>${row.map(cell => `<td>${escapeHtml(cell)}</td>`).join("")}</tr>`).join("")
@@ -856,11 +1002,13 @@ function reportPdf(summary) {
     page.push("0.65 0.72 0.66 RG 0.6 w");
     page.push(line(left, top, right, top));
     page.push(line(left, top - headerHeight, right, top - headerHeight));
+    page.push("0.10 0.14 0.11 rg");
     header.forEach((label, index) => page.push(text(cellText(label), left + index * columnWidth + 5, top - 16, fontSize, true)));
     top -= headerHeight;
   };
   const startPage = () => {
     page = [
+      "0.10 0.13 0.11 rg",
       text(`GreenByte - ${summary.title}`, 40, 568, 16, true),
       text(`Generated ${new Date().toLocaleDateString()}`, 40, 549, 9),
       text(`Filters: ${filterLabels.slice(0, 115)}`, 40, 534, 8),
@@ -875,6 +1023,7 @@ function reportPdf(summary) {
       pageRows.push(page);
       startPage();
     }
+    page.push("0.10 0.13 0.11 rg");
     row.forEach((value, index) => page.push(text(cellText(value), left + index * columnWidth + 5, top - 15, fontSize)));
     top -= rowHeight;
     page.push(line(left, top, right, top));
@@ -919,14 +1068,20 @@ function renderAll() {
   renderFilters();
   renderDashboard();
   renderRecords();
-  renderBatches();
   renderSpecies();
-  renderMonitoring();
-  renderReport();
   if ($("#page-locations").classList.contains("active")) renderLocations();
+  if (state.currentUser?.role !== "Volunteer") {
+    renderBatches();
+    renderMonitoring();
+    renderReport();
+  }
 }
 
 function setPage(name) {
+  const volunteerPages = ["dashboard", "records", "locations", "species"];
+  if (state.currentUser?.role === "Volunteer" && !volunteerPages.includes(name)) {
+    name = "dashboard";
+  }
   $$(".page").forEach(page => page.classList.toggle("active", page.id === `page-${name}`));
   $$(".nav-link").forEach(link => link.classList.toggle("active", link.dataset.page === name));
   $("#breadcrumbCurrent").textContent = $(`.nav-link[data-page="${name}"] span`)?.textContent || "Dashboard";
@@ -1089,7 +1244,7 @@ function locationFields(item, directory) {
       choices: [{ value: "", label: "Select a municipality first" }],
       required: !legacyLocation
     }) +
-    (legacyLocation ? `<p class="field-hint field-wide">This sample location is not in the official PSGC list. Leave the dropdowns empty to keep it, or select all four levels to replace it.</p>` : "") +
+    (legacyLocation ? `<p class="field-hint field-wide">This existing location has no official PSGC code. Leave the dropdowns empty to keep it, or select all four levels to add one.</p>` : "") +
     `<div class="location-picker field-wide"><div class="location-picker-copy"><strong>Choose the site location</strong><p>Click the map to place a pin, or use your current location. Your browser will ask before sharing it. You can also enter coordinates below.</p></div><button type="button" class="button button-outline" id="useCurrentLocation">Use my location</button><p class="location-picker-status" id="locationPickerStatus" role="status">No pin selected yet.</p><div class="location-picker-map" id="locationPickerMap" aria-label="Map picker. Click to set the planting site location."></div></div>` +
     field("Latitude", "latitude", "number", item?.latitude ?? "", { required: false, min: -90, max: 90, step: "any", placeholder: "e.g. 14.5995" }) +
     field("Longitude", "longitude", "number", item?.longitude ?? "", { required: false, min: -180, max: 180, step: "any", placeholder: "e.g. 120.9842" });
@@ -1234,7 +1389,7 @@ function formValues(form) {
   return values;
 }
 
-function saveModal(event) {
+async function saveModal(event) {
   event.preventDefault();
   if (!state.modal) return;
   $$(".field-error", $("#modalFields")).forEach(error => {
@@ -1274,13 +1429,10 @@ function saveModal(event) {
     value.seedlings = seedlingRows;
     value.quantity = seedlingRows.reduce((total, row) => total + row.quantity, 0);
     if (value.quantity > 500000) return showSeedlingError("The total seedlings cannot exceed 500,000 per activity.");
-    if (item) {
-      const current = latestMonitoring(item);
-      if (current && value.quantity < current.surviving + current.dead) {
-        return showSeedlingError(`Total seedlings must be at least ${current.surviving + current.dead} to preserve the latest monitoring counts.`);
-      }
-      Object.assign(item, value);
-    } else state.records.push({ id: state.nextId++, ...value, monitoringStatus: "Not Yet Monitored", monitoringHistory: [], notes: value.notes || "" });
+    const current = item && latestMonitoring(item);
+    if (current && value.quantity < current.surviving + current.dead) {
+      return showSeedlingError(`Total seedlings must be at least ${current.surviving + current.dead} to preserve the latest monitoring counts.`);
+    }
   }
   if (kind === "location") {
     const locationFields = ["regionCode", "provinceCode", "cityMunicipalityCode", "barangayCode"];
@@ -1305,10 +1457,6 @@ function saveModal(event) {
     if ((value.latitude === null) !== (value.longitude === null)) {
       return showFieldError("latitude", "Enter both coordinates, or clear both and choose a pin on the map.");
     }
-    if (item) Object.assign(item, value); else state.locations.push({ id: state.nextId++, ...value });
-  }
-  if (kind === "species") {
-    if (item) Object.assign(item, value); else state.species.push({ id: state.nextId++, ...value });
   }
   if (kind === "monitoring") {
     const record = state.records.find(row => row.id === Number(value.recordId));
@@ -1330,32 +1478,97 @@ function saveModal(event) {
     if (surviving + dead > record.quantity) return showFieldError("dead", "Surviving and dead trees cannot exceed the original seedlings planted.");
     const duplicate = (record.monitoringHistory || []).some(row => row.date === value.monitoringDate);
     if (duplicate) return showFieldError("monitoringDate", "A monitoring record already exists for this activity and date.");
-    record.monitoringHistory = record.monitoringHistory || [];
-    record.monitoringHistory.push({
-      date: value.monitoringDate,
-      monitoringYear: value.monitoringYear,
-      surviving,
-      dead,
-      replaced: replacedThisVisit,
-      status: value.status,
-      remarks: value.remarks || ""
-    });
-    const latest = latestMonitoring(record);
-    record.monitoringStatus = latest.status;
   }
-  trackSavedActivity(kind, item, value);
+
+  const saveButton = $('#modalForm button[type="submit"]');
+  saveButton.disabled = true;
+  try {
+    if (kind === "record") {
+      const request = {
+        activityId: value.activityId,
+        activityName: value.activityName,
+        plantedOn: value.plantedOn,
+        year: value.year,
+        locationId: value.locationId,
+        participants: value.participants,
+        notes: value.notes || null,
+        seedlings: value.seedlings
+      };
+      await apiRequest(item ? `/api/planting-activities/${item.id}` : "/api/planting-activities", {
+        method: item ? "PUT" : "POST",
+        body: JSON.stringify(request)
+      });
+    } else if (kind === "location") {
+      const request = {
+        siteName: value.siteName,
+        barangay: value.barangay,
+        municipality: value.municipality || null,
+        regionCode: value.regionCode || null,
+        region: value.region || null,
+        provinceCode: value.provinceCode || null,
+        province: value.province || null,
+        cityMunicipalityCode: value.cityMunicipalityCode || null,
+        barangayCode: value.barangayCode || null,
+        latitude: value.latitude,
+        longitude: value.longitude
+      };
+      await apiRequest(item ? `/api/planting-locations/${item.id}` : "/api/planting-locations", {
+        method: item ? "PUT" : "POST",
+        body: JSON.stringify(request)
+      });
+    } else if (kind === "species") {
+      const request = {
+        name: value.name,
+        scientificName: value.scientificName || null,
+        description: value.description || null
+      };
+      await apiRequest(item ? `/api/tree-species/${item.id}` : "/api/tree-species", {
+        method: item ? "PUT" : "POST",
+        body: JSON.stringify(request)
+      });
+    } else if (kind === "monitoring") {
+      await apiRequest("/api/monitoring-records", {
+        method: "POST",
+        body: JSON.stringify({
+          recordId: value.recordId,
+          monitoringDate: value.monitoringDate,
+          monitoringYear: value.monitoringYear,
+          surviving: value.surviving,
+          dead: value.dead,
+          replaced: value.replaced,
+          status: value.status,
+          remarks: value.remarks || null
+        })
+      });
+    }
+  } catch (error) {
+    console.error("Unable to save workspace data.", error);
+    showToast(`Save failed: ${error.message}`, true);
+    return;
+  } finally {
+    saveButton.disabled = false;
+  }
+
   closeModal();
-  renderAll();
+  try {
+    await reloadBackendData();
+    renderAll();
+  } catch (error) {
+    console.error("Data was saved, but the workspace could not refresh.", error);
+    showToast(`Saved, but refresh failed: ${error.message}. Reload the page to see the saved data.`, true);
+    return;
+  }
+
   const successMessages = {
-    record: item ? "Planting record updated for this session." : "Planting record added for this session.",
-    location: item ? "Planting location updated for this session." : "Planting location added for this session.",
-    species: item ? "Tree species updated for this session." : "Tree species added for this session.",
+    record: item ? "Planting record updated." : "Planting record added.",
+    location: item ? "Planting location updated." : "Planting location added.",
+    species: item ? "Tree species updated." : "Tree species added.",
     monitoring: "Monitoring record added to the activity history."
   };
   showToast(successMessages[kind]);
 }
 
-function deleteItem(kind, id) {
+async function deleteItem(kind, id) {
   const label = { record: "planting record", location: "planting location", species: "tree species" }[kind];
   const collection = kind === "record" ? state.records : kind === "location" ? state.locations : state.species;
   const index = collection.findIndex(row => row.id === Number(id));
@@ -1377,22 +1590,35 @@ function deleteItem(kind, id) {
 
   const species = kind === "record" ? activitySpecies(item) : null;
   const location = kind === "record" ? locationById(item.locationId) : null;
-  if (kind === "location") {
-    state.records = state.records.filter(record => record.locationId !== item.id);
-    if (Number(state.filters.locationId) === item.id) state.filters.locationId = "";
-  }
-  collection.splice(index, 1);
-  if (state.filters.year && !state.records.some(record => Number(record.year) === Number(state.filters.year))) {
-    state.filters.year = "";
-  }
   const detail = kind === "record"
     ? `${number(item.quantity)} ${species || "trees"} · ${location?.siteName || "Deleted site"}`
     : kind === "location"
       ? `${item.siteName} · ${item.barangay}`
       : item.name;
-  addActivity("delete", `${label[0].toUpperCase()}${label.slice(1)} deleted`, detail);
-  renderAll();
-  showToast(`${label[0].toUpperCase()}${label.slice(1)} deleted for this session.`);
+  const route = kind === "record"
+    ? "planting-activities"
+    : kind === "location"
+      ? "planting-locations"
+      : "tree-species";
+  try {
+    await apiRequest(`/api/${route}/${item.id}`, { method: "DELETE" });
+  } catch (error) {
+    console.error("Unable to delete workspace data.", error);
+    showToast(`Delete failed: ${error.message}`, true);
+    return;
+  }
+  if (kind === "location" && Number(state.filters.locationId) === item.id) state.filters.locationId = "";
+  try {
+    await reloadBackendData();
+    if (state.filters.year && !state.records.some(record => Number(record.year) === Number(state.filters.year))) {
+      state.filters.year = "";
+    }
+    renderAll();
+    showToast(`${label[0].toUpperCase()}${label.slice(1)} deleted.`);
+  } catch (error) {
+    console.error("Workspace data was deleted, but the page could not refresh.", error);
+    showToast(`Deleted, but refresh failed: ${error.message}. Reload the page to see the saved data.`, true);
+  }
 }
 
 function bindEvents() {
@@ -1401,6 +1627,15 @@ function bindEvents() {
   $("#filterYear").addEventListener("change", event => { state.filters.year = event.target.value; renderAll(); });
   $("#filterLocation").addEventListener("change", event => { state.filters.locationId = event.target.value; renderAll(); });
   $("#recordSearch").addEventListener("input", renderRecords);
+  $("#volunteerActivitySearch").addEventListener("input", renderVolunteerActivities);
+  $$("[data-calendar-step]").forEach(button => button.addEventListener("click", () => {
+    state.calendarMonth = new Date(
+      state.calendarMonth.getFullYear(),
+      state.calendarMonth.getMonth() + Number(button.dataset.calendarStep),
+      1
+    );
+    renderVolunteerCalendar();
+  }));
   $("#modalFields").addEventListener("input", event => {
     clearFieldError(event.target);
     if (event.target.name === "surviving") updateSurvivalPreview();
@@ -1463,7 +1698,31 @@ function bindEvents() {
   $("#closeModal").addEventListener("click", closeModal);
   $("#cancelModal").addEventListener("click", closeModal);
   $("#modalBackdrop").addEventListener("click", event => { if (event.target === event.currentTarget) closeModal(); });
-  $("#settingsForm").addEventListener("submit", event => { event.preventDefault(); showToast("Preferences saved for this presentation."); });
+  $("#settingsForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const request = {
+      programName: form.elements.programName.value.trim(),
+      lead: form.elements.lead.value.trim(),
+      municipality: form.elements.municipality.value.trim(),
+      reportingYear: Number(form.elements.reportingYear.value),
+      programGoal: Number(form.elements.programGoal.value)
+    };
+    try {
+      const profile = await apiRequest("/api/program-profile", {
+        method: "PUT",
+        body: JSON.stringify(request)
+      });
+      state.profile = profile;
+      state.programGoal = profile.programGoal;
+      populateSettingsForm(profile);
+      renderDashboard();
+      showToast("Program settings saved.");
+    } catch (error) {
+      console.error("Unable to save program settings.", error);
+      showToast(`Settings save failed: ${error.message}`, true);
+    }
+  });
   $$(".map-view-button").forEach(button => button.addEventListener("click", () => {
     state.mapView = button.dataset.mapView;
     $$(".map-view-button").forEach(item => item.classList.toggle("active", item === button));
@@ -1480,10 +1739,40 @@ function bindEvents() {
     renderLocations();
   });
   document.addEventListener("keydown", event => { if (event.key === "Escape" && !$("#modalBackdrop").hidden) closeModal(); });
-  document.addEventListener("click", event => {
+  document.addEventListener("click", async event => {
     const button = event.target.closest("button");
     if (!button) return;
     const data = button.dataset;
+    if (data.participation) {
+      const activityId = Number(data.participation);
+      const joined = data.joined === "true";
+      try {
+        await apiRequest(`/api/auth/activities/${activityId}/participation`, { method: joined ? "DELETE" : "PUT" });
+        const [upcomingActivities, participations] = await Promise.all([
+          apiRequest("/api/volunteer/activities"),
+          apiRequest("/api/volunteer/participations")
+        ]);
+        state.upcomingActivities = upcomingActivities;
+        state.participations = participations;
+        state.participationIds = participations.map(item => item.plantingActivityId);
+        renderRecords();
+        renderDashboard();
+        showToast(joined ? "You left the planting activity." : "You joined the planting activity.");
+      } catch (error) {
+        showToast(error.message || "Unable to update your participation.", true);
+      }
+      return;
+    }
+    if (data.approveUser) {
+      try {
+        await apiRequest(`/api/auth/pending/${Number(data.approveUser)}/approve`, { method: "POST" });
+        await loadPendingUsers();
+        showToast("Volunteer account approved.");
+      } catch (error) {
+        showToast(error.message || "Unable to approve the volunteer account.", true);
+      }
+      return;
+    }
     if (data.editRecord) openModal("record", state.records.find(item => item.id === Number(data.editRecord)));
     if (data.deleteRecord) deleteItem("record", data.deleteRecord);
     if (data.sortRecords) {
@@ -1500,21 +1789,163 @@ function bindEvents() {
     if (data.editSpecies) openModal("species", state.species.find(item => item.id === Number(data.editSpecies)));
     if (data.deleteSpecies) deleteItem("species", data.deleteSpecies);
     if (data.viewSpecies) openModal("speciesInfo", state.species.find(item => item.id === Number(data.viewSpecies)));
-    if (data.viewRecord) openModal("activity", state.records.find(item => item.id === Number(data.viewRecord)));
-    if (data.monitorRecord) openModal("monitoring", state.records.find(item => item.id === Number(data.monitorRecord)));
+    if (data.viewRecord && state.currentUser?.role === "Administrator") openModal("activity", state.records.find(item => item.id === Number(data.viewRecord)));
+    if (data.monitorRecord && state.currentUser?.role === "Administrator") openModal("monitoring", state.records.find(item => item.id === Number(data.monitorRecord)));
     if (data.export === "PDF") exportReportPdf();
     if (data.export === "CSV") exportReportCsv();
   });
 }
 
-function initialize() {
-  $("#todayLabel").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
-  bindEvents();
+function showAuthScreen() {
+  $("#authScreen").hidden = false;
+  $("#appShell").hidden = true;
+  $("#loginForm").elements.email.focus();
+}
+
+function setAuthTab(tab) {
+  const login = tab === "login";
+  $("#loginForm").hidden = !login;
+  $("#signupForm").hidden = login;
+  $("#loginTab").classList.toggle("active", login);
+  $("#signupTab").classList.toggle("active", !login);
+  $("#loginTab").setAttribute("aria-selected", String(login));
+  $("#signupTab").setAttribute("aria-selected", String(!login));
+  $("#loginError").hidden = true;
+  $("#signupError").hidden = true;
+  $("#signupSuccess").hidden = true;
+}
+
+async function loadPendingUsers() {
+  const container = $("#pendingUsers");
+  if (!container) return;
+  try {
+    const users = await apiRequest("/api/auth/pending");
+    container.innerHTML = users.length
+      ? users.map(user => `<div class="pending-user"><div><strong>${escapeHtml(user.fullName)}</strong><small>${escapeHtml(user.email)}</small></div><button type="button" class="button button-primary" data-approve-user="${user.id}">Approve</button></div>`).join("")
+      : `<p class="page-intro">No pending volunteer accounts.</p>`;
+  } catch (error) {
+    container.innerHTML = `<p class="auth-error">Unable to load pending accounts.</p>`;
+  }
+}
+
+function bindAuthEvents() {
+  $$("[data-auth-tab]").forEach(button => button.addEventListener("click", () => setAuthTab(button.dataset.authTab)));
+
+  $("#loginForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = $("#loginError");
+    error.hidden = true;
+    if (!form.reportValidity()) return;
+    try {
+      const user = await apiRequest("/api/auth/login", {
+        method: "POST",
+        body: JSON.stringify(Object.fromEntries(new FormData(form)))
+      });
+      await enterWorkspace(user);
+      form.reset();
+    } catch (requestError) {
+      error.textContent = "Email or password is incorrect, or the account is awaiting administrator approval.";
+      error.hidden = false;
+    }
+  });
+
+  $("#signupForm").addEventListener("submit", async event => {
+    event.preventDefault();
+    const form = event.currentTarget;
+    const error = $("#signupError");
+    const success = $("#signupSuccess");
+    error.hidden = true;
+    success.hidden = true;
+    if (!form.reportValidity()) return;
+    const values = Object.fromEntries(new FormData(form));
+    if (values.password !== values.confirmPassword) {
+      error.textContent = "Passwords do not match.";
+      error.hidden = false;
+      return;
+    }
+    if (!/^(?=.*[a-z])(?=.*[A-Z])(?=.*\d).{8,128}$/.test(values.password)) {
+      error.textContent = "Password must contain uppercase and lowercase letters and at least one number.";
+      error.hidden = false;
+      return;
+    }
+    try {
+      await apiRequest("/api/auth/signup", {
+        method: "POST",
+        body: JSON.stringify({
+          fullName: values.fullName,
+          email: values.email,
+          password: values.password,
+          confirmPassword: values.confirmPassword
+        })
+      });
+      success.textContent = "Account created. An administrator must approve it before you can sign in.";
+      success.hidden = false;
+      form.reset();
+    } catch (requestError) {
+      error.textContent = "This email may already be registered, or the signup details are invalid.";
+      error.hidden = false;
+    }
+  });
+}
+
+async function enterWorkspace(user) {
+  state.currentUser = user;
+  $("#authScreen").hidden = true;
+  $("#appShell").hidden = false;
+  $("#currentUserName").textContent = user.fullName;
+  $("#currentUserRole").textContent = user.role;
+  $("#currentUserAvatar").textContent = user.fullName.split(/\s+/).slice(0, 2).map(part => part[0]).join("").toUpperCase();
+
+  const isVolunteer = user.role === "Volunteer";
+  $$(".nav-link").forEach(link => {
+    link.hidden = isVolunteer && !["dashboard", "records", "locations", "species"].includes(link.dataset.page);
+  });
+  $$(".nav-section-label.nav-gap").forEach(label => { label.hidden = isVolunteer; });
+  $$("[data-nav]").forEach(button => {
+    button.hidden = isVolunteer && !["dashboard", "records", "locations", "species"].includes(button.dataset.nav);
+  });
+  $$("[data-action]").forEach(button => { button.hidden = isVolunteer; });
+  if (isVolunteer) {
+    setPage("dashboard");
+    $("#recordSearch").value = "";
+    $("#volunteerActivitySearch").value = "";
+  } else {
+    setPage("dashboard");
+  }
+
+  if (!state.appEventsBound) {
+    bindEvents();
+    state.appEventsBound = true;
+  }
+  try {
+    await reloadBackendData();
+  } catch (error) {
+    showToast(`Workspace data could not be loaded: ${error.message}`, true);
+  }
+  if (user.role === "Administrator") await loadPendingUsers();
   renderAll();
   window.setInterval(updateDashboardGreeting, 60_000);
   document.addEventListener("visibilitychange", () => {
     if (!document.hidden) updateDashboardGreeting();
   });
+  $("#logoutButton").onclick = async () => {
+    await apiRequest("/api/auth/logout", { method: "POST" });
+    state.currentUser = null;
+    state.participationIds = [];
+    showAuthScreen();
+  };
+}
+
+async function initialize() {
+  $("#todayLabel").textContent = new Date().toLocaleDateString(undefined, { weekday: "short", month: "short", day: "numeric", year: "numeric" });
+  bindAuthEvents();
+  try {
+    const user = await apiRequest("/api/auth/me");
+    await enterWorkspace(user);
+  } catch (error) {
+    showAuthScreen();
+  }
 }
 
 initialize();

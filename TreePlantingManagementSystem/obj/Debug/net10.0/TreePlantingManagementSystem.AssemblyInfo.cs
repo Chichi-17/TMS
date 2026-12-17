@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("TreePlantingManagementSystem")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f587258719a5c2aca63255d2718900f6796c775e")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+f38acd06e2cd5773b4dabdef09a73074ed4951b6")]
 [assembly: System.Reflection.AssemblyProductAttribute("TreePlantingManagementSystem")]
 [assembly: System.Reflection.AssemblyTitleAttribute("TreePlantingManagementSystem")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

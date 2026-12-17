@@ -1,0 +1,167 @@
+@baseUrl = http://localhost:5077
+
+### Health
+GET {{baseUrl}}/health
+
+### OpenAPI
+GET {{baseUrl}}/openapi/v1.json
+
+### Dashboard summary
+GET {{baseUrl}}/api/dashboard
+
+### Recent activity
+GET {{baseUrl}}/api/activity?limit=8
+
+### List planting activities
+GET {{baseUrl}}/api/planting-activities
+
+### Get a planting activity
+GET {{baseUrl}}/api/planting-activities/1
+
+### Get a planting activity that does not exist (404)
+GET {{baseUrl}}/api/planting-activities/999999
+
+### Create a planting location
+POST {{baseUrl}}/api/planting-locations
+Content-Type: application/json
+
+{
+  "siteName": "North Ridge Restoration",
+  "barangay": "Barangay Cansuso",
+  "municipality": "Cavinti",
+  "regionCode": "0400000000",
+  "region": "Region IV-A (CALABARZON)",
+  "provinceCode": "0403400000",
+  "province": "Laguna",
+  "cityMunicipalityCode": "0403407000",
+  "barangayCode": "0403407005",
+  "latitude": 14.6,
+  "longitude": 120.98
+}
+
+### List planting locations
+GET {{baseUrl}}/api/planting-locations
+
+### Get a planting location
+GET {{baseUrl}}/api/planting-locations/1
+
+### Update a planting location
+PUT {{baseUrl}}/api/planting-locations/1
+Content-Type: application/json
+
+{
+  "siteName": "Riverside Reforestation",
+  "barangay": "Barangay Cansuso",
+  "municipality": "Cavinti",
+  "regionCode": "0400000000",
+  "region": "Region IV-A (CALABARZON)",
+  "provinceCode": "0403400000",
+  "province": "Laguna",
+  "cityMunicipalityCode": "0403407000",
+  "barangayCode": "0403407005",
+  "latitude": 14.5995,
+  "longitude": 120.9842
+}
+
+### Create a tree species
+POST {{baseUrl}}/api/tree-species
+Content-Type: application/json
+
+{
+  "name": "Bitaog",
+  "scientificName": "Calophyllum inophyllum",
+  "description": "Coastal tree species for locally suitable planting sites."
+}
+
+### List tree species
+GET {{baseUrl}}/api/tree-species
+
+### Get a tree species
+GET {{baseUrl}}/api/tree-species/1
+
+### Update a tree species
+PUT {{baseUrl}}/api/tree-species/1
+Content-Type: application/json
+
+{
+  "name": "Narra",
+  "scientificName": "Pterocarpus indicus",
+  "description": "Native hardwood suited to lowland restoration and community planting."
+}
+
+### Create a planting activity
+POST {{baseUrl}}/api/planting-activities
+Content-Type: application/json
+
+{
+  "activityId": "GB-005",
+  "activityName": "North Ridge Community Planting",
+  "plantedOn": "2026-06-12",
+  "year": 2026,
+  "locationId": 1,
+  "participants": 24,
+  "notes": "Community planting day.",
+  "seedlings": [
+    { "speciesId": 1, "quantity": 300 },
+    { "speciesId": 3, "quantity": 100 }
+  ]
+}
+
+### Update a planting activity
+PUT {{baseUrl}}/api/planting-activities/1
+Content-Type: application/json
+
+{
+  "activityId": "GB-001",
+  "activityName": "Cansuso Community Reforestation",
+  "plantedOn": "2024-06-12",
+  "year": 2024,
+  "locationId": 1,
+  "participants": 30,
+  "notes": "Initial community planting day.",
+  "seedlings": [
+    { "speciesId": 1, "quantity": 500 }
+  ]
+}
+
+### List monitoring records
+GET {{baseUrl}}/api/monitoring-records
+
+### Record a tree survival inspection
+POST {{baseUrl}}/api/monitoring-records
+Content-Type: application/json
+
+{
+  "recordId": 1,
+  "monitoringDate": "2026-12-01",
+  "monitoringYear": 2026,
+  "surviving": 410,
+  "dead": 90,
+  "replaced": 0,
+  "status": "Monitored",
+  "remarks": "Annual survival inspection."
+}
+
+### Get program settings
+GET {{baseUrl}}/api/program-profile
+
+### Update program settings
+PUT {{baseUrl}}/api/program-profile
+Content-Type: application/json
+
+{
+  "programName": "Community Reforestation Program",
+  "lead": "Maria Santos",
+  "municipality": "San Isidro",
+  "reportingYear": 2026,
+  "programGoal": 2500
+}
+
+### Delete a planting activity
+DELETE {{baseUrl}}/api/planting-activities/4
+
+### Delete an unused species (409 if referenced)
+DELETE {{baseUrl}}/api/tree-species/2
+
+### Delete a planting location (also removes its activities)
+DELETE {{baseUrl}}/api/planting-locations/3

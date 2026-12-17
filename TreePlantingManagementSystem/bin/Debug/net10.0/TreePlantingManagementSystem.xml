@@ -1,0 +1,192 @@
+<?xml version="1.0"?>
+<doc>
+    <assembly>
+        <name>TreePlantingManagementSystem</name>
+    </assembly>
+    <members>
+        <member name="T:TreePlantingManagementSystem.Contracts.PlantingSeedlingRequest">
+            <summary>Species and quantity included in a planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.CreatePlantingActivityRequest">
+            <summary>Request payload for creating a planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.UpdatePlantingActivityRequest">
+            <summary>Request payload for replacing a planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.PlantingActivityResponse">
+            <summary>Planting activity with its species quantities and monitoring history.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.PlantingActivityResponse.#ctor(System.Int32,System.String,System.String,System.DateOnly,System.Int32,System.Int32,System.Int32,System.Int32,System.String,System.String,System.Collections.Generic.IReadOnlyList{TreePlantingManagementSystem.Contracts.PlantingSeedlingResponse},System.Collections.Generic.IReadOnlyList{TreePlantingManagementSystem.Contracts.MonitoringRecordResponse})">
+            <summary>Planting activity with its species quantities and monitoring history.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.PlantingSeedlingResponse">
+            <summary>Species quantity associated with a planting activity.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.PlantingSeedlingResponse.#ctor(System.Int32,System.Int32)">
+            <summary>Species quantity associated with a planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.CreatePlantingLocationRequest">
+            <summary>Request payload for creating a planting location.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.UpdatePlantingLocationRequest">
+            <summary>Request payload for replacing a planting location.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.PlantingLocationResponse">
+            <summary>Planting location and its official geographic codes.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.PlantingLocationResponse.#ctor(System.Int32,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.String,System.Nullable{System.Decimal},System.Nullable{System.Decimal})">
+            <summary>Planting location and its official geographic codes.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.CreateTreeSpeciesRequest">
+            <summary>Request payload for creating a tree species.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.UpdateTreeSpeciesRequest">
+            <summary>Request payload for updating a tree species.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.TreeSpeciesResponse">
+            <summary>Tree species catalog entry.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.TreeSpeciesResponse.#ctor(System.Int32,System.String,System.String,System.String)">
+            <summary>Tree species catalog entry.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.CreateMonitoringRecordRequest">
+            <summary>Request payload for recording a tree survival inspection.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.MonitoringRecordResponse">
+            <summary>Tree survival inspection associated with its planting activity.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.MonitoringRecordResponse.#ctor(System.Int32,System.Int32,System.String,System.String,System.String,System.DateOnly,System.Int32,System.DateOnly,System.Int32,System.Int32,System.Int32,System.Int32,System.String,System.String)">
+            <summary>Tree survival inspection associated with its planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.ProgramProfileResponse">
+            <summary>Program settings displayed by the workspace.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.ProgramProfileResponse.#ctor(System.String,System.String,System.String,System.Int32,System.Int32)">
+            <summary>Program settings displayed by the workspace.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.UpdateProgramProfileRequest">
+            <summary>Request payload for saving program settings.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.ActivityLogResponse">
+            <summary>Recent persisted workspace event.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.ActivityLogResponse.#ctor(System.String,System.String,System.String,System.DateTimeOffset)">
+            <summary>Recent persisted workspace event.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.DashboardResponse">
+            <summary>Summary counts for the workspace dashboard.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.DashboardResponse.#ctor(System.Int64,System.Int64,System.Int64,System.Int32,System.Int32,System.Int32,System.Int32,System.Collections.Generic.IReadOnlyList{TreePlantingManagementSystem.Contracts.ActivityLogResponse})">
+            <summary>Summary counts for the workspace dashboard.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.LoginRequest">
+            <summary>Request payload for signing in to the workspace.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.SignUpRequest">
+            <summary>Request payload for creating a volunteer account.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.AuthUserResponse">
+            <summary>Authenticated account details.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.AuthUserResponse.#ctor(System.Int32,System.String,System.String,System.String,System.Boolean)">
+            <summary>Authenticated account details.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.ParticipationResponse">
+            <summary>Volunteer participation in a planting activity.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.ParticipationResponse.#ctor(System.Int32,System.Boolean,System.Nullable{System.DateTimeOffset})">
+            <summary>Volunteer participation in a planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.VolunteerSpeciesResponse">
+            <summary>Species included in a volunteer-visible planting activity.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.VolunteerSpeciesResponse.#ctor(System.Int32,System.String,System.Int32)">
+            <summary>Species included in a volunteer-visible planting activity.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.VolunteerActivityResponse">
+            <summary>Planting activity details safe for the volunteer workspace.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.VolunteerActivityResponse.#ctor(System.Int32,System.String,System.String,System.DateOnly,System.Int32,System.Int32,System.Int32,System.Int32,System.String,System.String,System.Collections.Generic.IReadOnlyList{TreePlantingManagementSystem.Contracts.VolunteerSpeciesResponse},System.Boolean,System.Nullable{System.DateOnly},System.Nullable{System.Int32},System.Nullable{System.Int32},System.Nullable{System.Int32},System.String)">
+            <summary>Planting activity details safe for the volunteer workspace.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Contracts.VolunteerParticipationResponse">
+            <summary>Activity date and location for the signed-in volunteer's calendar.</summary>
+        </member>
+        <member name="M:TreePlantingManagementSystem.Contracts.VolunteerParticipationResponse.#ctor(System.Int32,System.String,System.String,System.DateOnly,System.String,System.String)">
+            <summary>Activity date and location for the signed-in volunteer's calendar.</summary>
+        </member>
+        <member name="T:TreePlantingManagementSystem.Migrations.InitialSqlServerSchema">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.InitialSqlServerSchema.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.InitialSqlServerSchema.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.InitialSqlServerSchema.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:TreePlantingManagementSystem.Migrations.AddAuthenticationAndParticipations">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddAuthenticationAndParticipations.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddAuthenticationAndParticipations.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddAuthenticationAndParticipations.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:Program">
+            <summary>
+            Auto-generated public partial Program class for top-level statement apps.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type)">
+            <summary>
+            Generates a documentation comment ID for a type.
+            Example: T:Namespace.Outer+Inner`1 becomes T:Namespace.Outer.Inner`1
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.PropertyInfo)">
+            <summary>
+            Generates a documentation comment ID for a property.
+            Example: P:Namespace.ContainingType.PropertyName or for an indexer P:Namespace.ContainingType.Item(System.Int32)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Type,System.String)">
+            <summary>
+            Generates a documentation comment ID for a property given its container type and property name.
+            Example: P:Namespace.ContainingType.PropertyName
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.CreateDocumentationId(System.Reflection.MethodInfo)">
+            <summary>
+            Generates a documentation comment ID for a method (or constructor).
+            For example:
+              M:Namespace.ContainingType.MethodName(ParamType1,ParamType2)~ReturnType
+              M:Namespace.ContainingType.#ctor(ParamType)
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.GetTypeDocId(System.Type,System.Boolean,System.Boolean)">
+            <summary>
+            Generates a documentation ID string for a type.
+            This method handles nested types (replacing '+' with '.'),
+            generic types, arrays, pointers, by-ref types, and generic parameters.
+            The <paramref name="includeGenericArguments"/> flag controls whether
+            constructed generic type arguments are emitted, while <paramref name="omitGenericArity"/>
+            controls whether the generic arity marker (e.g. "`1") is appended.
+            </summary>
+        </member>
+        <member name="M:Microsoft.AspNetCore.OpenApi.Generated.DocumentationCommentIdHelper.NormalizeDocId(System.String)">
+            <summary>
+            Normalizes a documentation comment ID to match the compiler-style format.
+            Strips the return type suffix for ordinary methods but retains it for conversion operators.
+            </summary>
+            <param name="docId">The documentation comment ID to normalize.</param>
+            <returns>The normalized documentation comment ID.</returns>
+        </member>
+    </members>
+</doc>
