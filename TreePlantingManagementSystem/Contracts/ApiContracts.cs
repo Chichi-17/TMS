@@ -184,6 +184,9 @@ public sealed record CreateTreeSpeciesRequest
 
     [MaxLength(2000)]
     public string? Description { get; init; }
+
+    [MaxLength(7_000_000)]
+    public string? PhotoDataUrl { get; init; }
 }
 
 /// <summary>Request payload for updating a tree species.</summary>
@@ -197,10 +200,20 @@ public sealed record UpdateTreeSpeciesRequest
 
     [MaxLength(2000)]
     public string? Description { get; init; }
+
+    [MaxLength(7_000_000)]
+    public string? PhotoDataUrl { get; init; }
+
+    public bool ClearPhoto { get; init; }
 }
 
 /// <summary>Tree species catalog entry.</summary>
-public sealed record TreeSpeciesResponse(int Id, string Name, string? ScientificName, string? Description);
+public sealed record TreeSpeciesResponse(
+    int Id,
+    string Name,
+    string? ScientificName,
+    string? Description,
+    string? PhotoDataUrl);
 
 /// <summary>Request payload for recording a tree survival inspection.</summary>
 public sealed record CreateMonitoringRecordRequest
@@ -227,6 +240,9 @@ public sealed record CreateMonitoringRecordRequest
 
     [MaxLength(4000)]
     public string? Remarks { get; init; }
+
+    [MaxLength(7_000_000)]
+    public string? PhotoDataUrl { get; init; }
 }
 
 /// <summary>Tree survival inspection associated with its planting activity.</summary>
@@ -244,7 +260,8 @@ public sealed record MonitoringRecordResponse(
     int Dead,
     int Replaced,
     string Status,
-    string? Remarks);
+    string? Remarks,
+    string? PhotoDataUrl);
 
 /// <summary>Program settings displayed by the workspace.</summary>
 public sealed record ProgramProfileResponse(

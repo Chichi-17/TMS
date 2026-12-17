@@ -37,7 +37,8 @@ public sealed class TreeSpeciesService(GreenByteDbContext db) : ITreeSpeciesServ
         {
             Name = name,
             ScientificName = Clean(request.ScientificName),
-            Description = Clean(request.Description)
+            Description = Clean(request.Description),
+            PhotoDataUrl = ImageDataUrlValidator.Validate(request.PhotoDataUrl, nameof(request.PhotoDataUrl))
         };
         db.TreeSpecies.Add(species);
         db.ActivityLog.Add(new ActivityLogEntry
@@ -66,6 +67,14 @@ public sealed class TreeSpeciesService(GreenByteDbContext db) : ITreeSpeciesServ
         species.Name = name;
         species.ScientificName = Clean(request.ScientificName);
         species.Description = Clean(request.Description);
+        if (request.ClearPhoto)
+        {
+            species.PhotoDataUrl = null;
+        }
+        else if (request.PhotoDataUrl is not null)
+        {
+            species.PhotoDataUrl = ImageDataUrlValidator.Validate(request.PhotoDataUrl, nameof(request.PhotoDataUrl));
+        }
         db.ActivityLog.Add(new ActivityLogEntry
         {
             Type = "species",
@@ -99,7 +108,7 @@ public sealed class TreeSpeciesService(GreenByteDbContext db) : ITreeSpeciesServ
     }
 
     private static TreeSpeciesResponse ToResponse(TreeSpecies species) =>
-        new(species.Id, species.Name, species.ScientificName, species.Description);
+        new(species.Id, species.Name, species.ScientificName, species.Description, species.PhotoDataUrl);
 
     private static string? Clean(string? value) => string.IsNullOrWhiteSpace(value) ? null : value.Trim();
 }

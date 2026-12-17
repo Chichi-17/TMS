@@ -295,9 +295,11 @@ tbody tr:hover { background: #fbfdfb; }
 .seedling-section-heading small { color: #7b887e; font-size: 11px; }
 .seedling-entry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(130px, .7fr) auto; align-items: end; gap: 10px; padding: 10px; border: 1px solid #e8eee6; border-radius: 7px; background: #fff; }
 .seedling-entry .field { margin: 0; }
-.seedling-species-preview { display: grid; gap: 3px; margin-top: 6px; color: #78877c; font-size: 10px; font-weight: 400; line-height: 1.4; }
-.seedling-species-preview strong { color: #3e6e45; font-size: 10px; }
-.seedling-species-preview img { width: 100%; max-height: 68px; border-radius: 5px; object-fit: cover; }
+.seedling-entry > .field:first-child { align-self: stretch; }
+.seedling-species-preview { display: grid; grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; gap: 5px; align-content: start; min-height: 150px; margin-top: 8px; padding: 8px; border: 1px solid #edf1eb; border-radius: 8px; color: #78877c; background: #fbfcfa; font-size: 12px; font-weight: 400; line-height: 1.45; }
+.seedling-species-preview strong { grid-column: 1; grid-row: 2; color: #3e6e45; font-size: 13px; }
+.seedling-species-preview span:not(:first-child) { grid-column: 1; grid-row: 3; }
+.seedling-species-preview img { grid-column: 1; grid-row: 1; width: 100%; height: 210px; align-self: start; border-radius: 7px; background: #eef4eb; object-fit: contain; }
 .seedling-total { display: flex; justify-content: space-between; color: #637367; font-size: 12px; }
 .seedling-total strong { color: #326540; font-size: 14px; }
 .survival-year-list, .species-distribution { display: grid; gap: 10px; }
@@ -936,6 +938,7 @@ th, td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
 .form-grid, .modal-fields { gap: 18px; }
 .modal { width: min(100%, 820px); max-height: min(90vh, 880px); border-radius: 14px; }
 .modal.activity-details-modal { width: min(100%, 980px); }
+.modal.record-modal { width: min(100%, 980px); }
 .modal-header { padding: 22px 26px 18px; }
 .modal-header h2 { font-size: 26px; line-height: 1.25; }
 .modal-fields { padding: 24px 26px; }
@@ -1075,6 +1078,12 @@ th, td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
   .seedling-entry { grid-template-columns: minmax(0, 1fr); align-items: stretch; }
   .map-filter-strip { grid-template-columns: 1fr; }
 }
+@media (max-width: 760px) {
+  .seedling-species-preview { grid-template-columns: minmax(0, 1fr); grid-template-rows: auto auto auto; }
+  .seedling-species-preview img { grid-column: 1; grid-row: 1; width: 100%; height: 230px; }
+  .seedling-species-preview strong { grid-column: 1; grid-row: 2; }
+  .seedling-species-preview span:not(:first-child) { grid-column: 1; grid-row: 3; }
+}
 @media (max-width: 420px) {
   .main-content { padding-right: 14px; padding-left: 14px; }
   h1, .page:not(#page-dashboard) h1 { font-size: 30px; }
@@ -1190,4 +1199,96 @@ th, td { white-space: normal; overflow-wrap: anywhere; vertical-align: top; }
   .login-form { gap: 17px; }
   .login-access-note { margin-top: 21px; }
   .login-form-footer { margin-top: 22px; }
+}
+
+.species-card-image img,
+.species-profile-illustration img,
+.seedling-species-preview img,
+.image-upload-item img,
+.monitoring-history-photo img,
+.monitoring-activity-photo img { object-fit: contain; }
+.species-card-image { padding: 8px; background: linear-gradient(145deg, #eaf4e5, #fff 58%, #f3f8ee); }
+.species-card-image img { border-radius: 4px; }
+.species-profile-illustration { min-height: 260px; padding: 12px; }
+.species-profile-illustration img { width: auto; max-width: 100%; height: auto; max-height: 420px; }
+.image-upload-field { padding: 14px; border: 1px solid #e3ebe0; border-radius: 9px; background: #f9fbf7; }
+.image-upload-field input[type="file"] { width: 100%; min-height: 42px; margin-top: 6px; padding: 7px; border: 1px dashed #bbd0b8; border-radius: 7px; background: #fff; }
+.image-upload-field small { color: #64766a; font-size: 12px; line-height: 1.5; }
+.selected-photo-previews, .image-upload-gallery { display: flex; flex-wrap: wrap; gap: 12px; }
+.image-upload-item { display: grid; width: min(100%, 210px); gap: 7px; margin: 0; padding: 8px; border: 1px solid #e2eae0; border-radius: 9px; background: #fff; }
+.image-upload-item img { display: block; width: 100%; height: 190px; border-radius: 6px; background: #f4f8f1; }
+.image-upload-item figcaption { overflow: hidden; color: #637368; font-size: 11px; text-overflow: ellipsis; white-space: nowrap; }
+.image-clear-option { display: flex; grid-column: 1 / -1; align-items: center; gap: 8px; color: #8b4942; font-size: 13px; }
+.image-clear-option input { accent-color: #9c4a42; }
+.photo-editor-modal { width: min(100%, 760px); }
+.photo-editor-modal .modal-fields { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.photo-editor-modal .field-wide { grid-column: 1 / -1; }
+.record-card-panel { padding: 0; overflow: hidden; }
+.record-sort { display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 8px; color: #506257; font-size: 12px; font-weight: 600; }
+.record-sort select { min-width: 130px; min-height: 38px; padding: 6px 9px; border: 1px solid #dfe7de; border-radius: 6px; color: #35443a; background: #fff; font: inherit; }
+.record-card-panel .panel-heading { margin: 0; padding: 22px 24px; border-bottom: 1px solid #edf1ec; }
+.record-card-panel .panel-heading h2 { margin-bottom: 5px; font-size: 21px; }
+.record-card-panel .panel-heading p { margin: 0; color: #697a6d; font-size: 13px; }
+.record-card-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 310px), 1fr)); gap: 16px; padding: 20px 24px 24px; }
+.record-card { display: flex; min-width: 0; flex-direction: column; gap: 13px; padding: 18px; border: 1px solid #e4ebe1; border-radius: 12px; background: linear-gradient(155deg, #fff, #f8fbf6); box-shadow: 0 5px 16px rgb(28 65 40 / 5%); transition: transform .18s ease, box-shadow .18s ease, border-color .18s ease; }
+.record-card:hover { transform: translateY(-2px); border-color: #cbdcc7; box-shadow: 0 10px 24px rgb(28 65 40 / 9%); }
+.record-card-header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.record-card-id { color: #4a8051; font-size: 12px; font-weight: 700; letter-spacing: .06em; }
+.record-card h3 { margin: 0; color: #23452e; font-family: "Newsreader", serif; font-size: 21px; font-weight: 500; line-height: 1.25; overflow-wrap: anywhere; }
+.record-card-location { display: flex; align-items: flex-start; gap: 6px; margin: -7px 0 0; color: #64766a; font-size: 13px; line-height: 1.45; }
+.record-card-location svg { width: 15px; height: 15px; flex: 0 0 15px; margin-top: 1px; color: #6a9a62; }
+.record-card-meta { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 9px; }
+.record-card-meta > div, .record-card-species, .record-card-monitoring { display: grid; min-width: 0; gap: 4px; padding: 10px 11px; border: 1px solid #e9eee6; border-radius: 8px; background: #fff; }
+.record-card-meta small, .record-card-species small { color: #78877b; font-size: 11px; }
+.record-card-meta strong, .record-card-species strong { color: #344b39; font-size: 13px; line-height: 1.4; overflow-wrap: anywhere; }
+.record-card-monitoring { display: flex; align-items: center; justify-content: space-between; gap: 8px; background: #f4f8f1; }
+.record-card-monitoring span { color: #69796c; font-size: 11px; }
+.record-card-monitoring strong { color: #456b49; font-size: 12px; text-align: right; }
+.record-card footer { display: flex; gap: 8px; margin-top: auto; padding-top: 12px; border-top: 1px solid #e9eee7; }
+.record-card footer .button { min-height: 40px; }
+.record-card footer .button:first-child { flex: 1; }
+.record-card-empty, .batch-year-empty { grid-column: 1 / -1; margin: 0; padding: 36px 20px; border: 1px dashed #dce6da; border-radius: 10px; color: #68796d; background: #fafcf9; font-size: 14px; text-align: center; }
+.batch-summary-panel { margin-bottom: 18px; padding: 0; overflow: hidden; }
+.batch-summary-panel > .panel-heading { margin: 0; padding: 22px 24px 10px; }
+.batch-summary-panel .compact-kpis { padding: 8px 24px 18px; }
+.batch-summary-panel .kpi-card { min-height: 116px; }
+.batch-year-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 260px), 1fr)); gap: 14px; padding: 0 24px 24px; }
+.batch-year-card { display: grid; gap: 14px; padding: 17px; border: 1px solid #e3ebe0; border-radius: 11px; background: linear-gradient(145deg, #fff, #f8fbf5); }
+.batch-year-card > header { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
+.batch-year-label { color: #718574; font-size: 9px; font-weight: 700; letter-spacing: .11em; }
+.batch-year-card h3 { margin: 3px 0 0; color: #244630; font-family: "Newsreader", serif; font-size: 27px; font-weight: 500; }
+.batch-activity-count { padding: 6px 9px; border-radius: 999px; color: #4d754e; background: #edf5e9; font-size: 11px; font-weight: 700; white-space: nowrap; }
+.batch-year-metrics { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+.batch-year-metrics > div { display: grid; gap: 3px; padding: 9px 10px; border-radius: 7px; background: #fff; }
+.batch-year-metrics small { color: #768579; font-size: 11px; }
+.batch-year-metrics strong { color: #354d3a; font-size: 16px; }
+.batch-year-metrics > div:nth-child(2) strong { color: #327146; }
+.batch-year-metrics > div:nth-child(3) strong { color: #a64e47; }
+.batch-year-metrics > div:nth-child(4) strong { color: #98702f; }
+.batch-survival { display: grid; gap: 7px; }
+.batch-survival > div:first-child { display: flex; align-items: center; justify-content: space-between; color: #627568; font-size: 12px; }
+.batch-survival strong { color: #326b40; font-size: 13px; }
+.batch-survival-track { height: 7px; overflow: hidden; border-radius: 999px; background: #e8eee5; }
+.batch-survival-track i { display: block; height: 100%; border-radius: inherit; background: linear-gradient(90deg, #4a9b5b, #9cc56c); }
+.monitoring-activity-photo { display: grid; gap: 6px; margin: 0; padding: 10px; border: 1px solid #e4ebe1; border-radius: 9px; background: #fff; }
+.monitoring-activity-photo img { display: block; width: 100%; height: 220px; border-radius: 6px; background: #f4f8f1; }
+.monitoring-activity-photo figcaption { color: #6d7e71; font-size: 11px; }
+
+@media (max-width: 760px) {
+  .record-card-grid { grid-template-columns: minmax(0, 1fr); padding: 15px; }
+  .record-card-panel .panel-heading { align-items: stretch; flex-direction: column; gap: 14px; padding: 18px 15px; }
+  .record-sort select { min-width: 0; min-height: 42px; }
+  .batch-year-grid { grid-template-columns: minmax(0, 1fr); padding-right: 15px; padding-left: 15px; }
+  .batch-summary-panel .panel-heading { padding-right: 15px; padding-left: 15px; }
+  .batch-summary-panel .compact-kpis { padding-right: 15px; padding-left: 15px; }
+  .photo-editor-modal .modal-fields { grid-template-columns: minmax(0, 1fr); }
+  .photo-editor-modal .field-wide { grid-column: auto; }
+}
+@media (max-width: 520px) {
+  .record-card { padding: 15px; }
+  .record-card footer { display: grid; grid-template-columns: 1fr 1fr; }
+  .record-card footer .button { width: 100%; }
+  .batch-summary-panel .compact-kpis { grid-template-columns: 1fr; }
+  .image-upload-item { width: 100%; }
+  .image-upload-item img { height: 220px; }
 }

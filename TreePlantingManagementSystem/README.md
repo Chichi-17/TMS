@@ -29,6 +29,8 @@ SQL Server; browser refreshes no longer discard changes.
 - `PlantingActivitySpecies`: the species and planted quantity for each activity.
 - `MonitoringRecords`: dated alive/dead/replaced counts and inspection notes.
   An activity can have many inspections, but only one inspection per date.
+- Tree species and monitoring records may include validated JPEG, PNG, WebP, or
+  GIF photos (up to 5 MB each), stored with their records.
 - `ProgramProfiles`: program name, lead, municipality, reporting year, and tree
   planting goal.
 - `ActivityLog`: persisted recent planting, location, species, and monitoring
@@ -109,8 +111,9 @@ calendar of selected activities. Monitoring records, reports, and administrative
 write operations are restricted to administrators.
 
 The planting-location map includes activity-status filters for administrators.
-Species profiles may display linked reference photos; custom photo uploads are
-not stored by the application.
+Yearly planting batches are summarized in Reports. Administrators can add a
+species photo or a field photo to each monitoring update; the full image is
+shown without cropping.
 
 Create future schema changes with `dotnet ef migrations add <MigrationName>`,
 review the generated migration, then apply it using `dotnet ef database update`.

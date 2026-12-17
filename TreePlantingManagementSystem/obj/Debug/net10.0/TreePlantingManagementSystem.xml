@@ -46,7 +46,7 @@
         <member name="T:TreePlantingManagementSystem.Contracts.TreeSpeciesResponse">
             <summary>Tree species catalog entry.</summary>
         </member>
-        <member name="M:TreePlantingManagementSystem.Contracts.TreeSpeciesResponse.#ctor(System.Int32,System.String,System.String,System.String)">
+        <member name="M:TreePlantingManagementSystem.Contracts.TreeSpeciesResponse.#ctor(System.Int32,System.String,System.String,System.String,System.String)">
             <summary>Tree species catalog entry.</summary>
         </member>
         <member name="T:TreePlantingManagementSystem.Contracts.CreateMonitoringRecordRequest">
@@ -55,7 +55,7 @@
         <member name="T:TreePlantingManagementSystem.Contracts.MonitoringRecordResponse">
             <summary>Tree survival inspection associated with its planting activity.</summary>
         </member>
-        <member name="M:TreePlantingManagementSystem.Contracts.MonitoringRecordResponse.#ctor(System.Int32,System.Int32,System.String,System.String,System.String,System.DateOnly,System.Int32,System.DateOnly,System.Int32,System.Int32,System.Int32,System.Int32,System.String,System.String)">
+        <member name="M:TreePlantingManagementSystem.Contracts.MonitoringRecordResponse.#ctor(System.Int32,System.Int32,System.String,System.String,System.String,System.DateOnly,System.Int32,System.DateOnly,System.Int32,System.Int32,System.Int32,System.Int32,System.String,System.String,System.String)">
             <summary>Tree survival inspection associated with its planting activity.</summary>
         </member>
         <member name="T:TreePlantingManagementSystem.Contracts.ProgramProfileResponse">
@@ -137,6 +137,18 @@
             <inheritdoc />
         </member>
         <member name="M:TreePlantingManagementSystem.Migrations.AddAuthenticationAndParticipations.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="T:TreePlantingManagementSystem.Migrations.AddSpeciesAndMonitoringPhotos">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddSpeciesAndMonitoringPhotos.Up(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddSpeciesAndMonitoringPhotos.Down(Microsoft.EntityFrameworkCore.Migrations.MigrationBuilder)">
+            <inheritdoc />
+        </member>
+        <member name="M:TreePlantingManagementSystem.Migrations.AddSpeciesAndMonitoringPhotos.BuildTargetModel(Microsoft.EntityFrameworkCore.ModelBuilder)">
             <inheritdoc />
         </member>
         <member name="T:Program">

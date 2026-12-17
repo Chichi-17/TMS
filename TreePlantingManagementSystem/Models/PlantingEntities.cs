@@ -6,6 +6,7 @@ public sealed class TreeSpecies
     public required string Name { get; set; }
     public string? ScientificName { get; set; }
     public string? Description { get; set; }
+    public string? PhotoDataUrl { get; set; }
     public List<PlantingActivitySpecies> PlantingActivities { get; } = [];
 }
 
@@ -64,6 +65,7 @@ public sealed class MonitoringRecord
     public int Replaced { get; set; }
     public required string Status { get; set; }
     public string? Remarks { get; set; }
+    public string? PhotoDataUrl { get; set; }
     public DateTimeOffset CreatedAt { get; set; }
 }
 

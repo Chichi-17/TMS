@@ -147,6 +147,9 @@ namespace TreePlantingManagementSystem.Migrations
                     b.Property<int>("MonitoringYear")
                         .HasColumnType("int");
 
+                    b.Property<string>("PhotoDataUrl")
+                        .HasColumnType("nvarchar(max)");
+
                     b.Property<int>("PlantingActivityId")
                         .HasColumnType("int");
 
@@ -352,6 +355,9 @@ namespace TreePlantingManagementSystem.Migrations
                         .IsRequired()
                         .HasMaxLength(120)
                         .HasColumnType("nvarchar(120)");
+
+                    b.Property<string>("PhotoDataUrl")
+                        .HasColumnType("nvarchar(max)");
 
                     b.Property<string>("ScientificName")
                         .HasMaxLength(180)

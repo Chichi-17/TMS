@@ -13,7 +13,7 @@ public sealed class MonitoringService(GreenByteDbContext db) : IMonitoringServic
             .AsNoTracking()
             .OrderByDescending(item => item.Date)
             .ToArrayAsync(cancellationToken);
-        return records.Select(ToResponse).ToArray();
+        return records.Select(record => ToResponse(record, includePhotoDataUrl: false)).ToArray();
     }
 
     public async Task<MonitoringRecordResponse> CreateAsync(
@@ -52,6 +52,7 @@ public sealed class MonitoringService(GreenByteDbContext db) : IMonitoringServic
             Replaced = request.Replaced,
             Status = request.Status,
             Remarks = string.IsNullOrWhiteSpace(request.Remarks) ? null : request.Remarks.Trim(),
+            PhotoDataUrl = ImageDataUrlValidator.Validate(request.PhotoDataUrl, nameof(request.PhotoDataUrl)),
             CreatedAt = now
         };
         db.MonitoringRecords.Add(record);
@@ -74,7 +75,9 @@ public sealed class MonitoringService(GreenByteDbContext db) : IMonitoringServic
             .Include(item => item.PlantingActivity)
                 .ThenInclude(item => item.Seedlings);
 
-    private static MonitoringRecordResponse ToResponse(MonitoringRecord record)
+    private static MonitoringRecordResponse ToResponse(
+        MonitoringRecord record,
+        bool includePhotoDataUrl = true)
     {
         var activity = record.PlantingActivity;
         return new MonitoringRecordResponse(
@@ -91,6 +94,7 @@ public sealed class MonitoringService(GreenByteDbContext db) : IMonitoringServic
             record.Dead,
             record.Replaced,
             record.Status,
-            record.Remarks);
+            record.Remarks,
+            includePhotoDataUrl ? record.PhotoDataUrl : null);
     }
 }

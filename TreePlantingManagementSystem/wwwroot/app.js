@@ -480,7 +480,7 @@ function renderVolunteerActivities() {
 function renderRecords() {
   const isVolunteer = state.currentUser?.role === "Volunteer";
   $("#volunteerActivitiesPanel").hidden = !isVolunteer;
-  $("#page-records .table-panel").hidden = isVolunteer;
+  $("#recordCardPanel").hidden = isVolunteer;
   $("#recordPageTitle").textContent = isVolunteer ? "Upcoming volunteer activities" : "Activity masterlist";
   $("#recordPageIntro").textContent = isVolunteer
     ? "Choose an activity organized by the administrator and sign up to participate."
@@ -513,21 +513,14 @@ function renderRecords() {
     return comparison * direction || b.plantedOn.localeCompare(a.plantedOn);
   });
   $("#recordSort").value = state.recordSort.key;
-  $$("[data-sort-header]").forEach(header => {
-    const active = header.dataset.sortHeader === state.recordSort.key;
-    header.setAttribute("aria-sort", active ? (direction === 1 ? "ascending" : "descending") : "none");
-    const button = $("button", header);
-    button.querySelector("span").textContent = active ? (direction === 1 ? "↑" : "↓") : "↕";
-    button.setAttribute("aria-label", `Sort by ${button.firstChild.textContent.trim()}, ${active ? (direction === 1 ? "ascending" : "descending") : "not sorted"}`);
-  });
   $("#recordSummary").textContent = `${rows.length} visible planting activit${rows.length === 1 ? "y" : "ies"} · database records`;
-  $("#recordRows").innerHTML = rows.length ? rows.map(record => {
+  $("#recordCards").innerHTML = rows.length ? rows.map(record => {
     const species = activitySpecies(record);
     const location = locationById(record.locationId);
     const latest = latestMonitoring(record);
-    const actionCell = `<div class="row-actions"><button class="mini-button" title="View monitoring history" aria-label="View ${escapeHtml(record.activityId)} details and monitoring history" data-view-record="${record.id}">View</button><button class="mini-button" title="Edit activity" aria-label="Edit ${escapeHtml(record.activityId)} activity" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg></button></div>`;
-    return `<tr><td>${escapeHtml(record.activityId)}</td><td>${escapeHtml(record.activityName)}</td><td>${escapeHtml(`${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`)}</td><td>${formatDate(record.plantedOn)}</td><td>${record.year}</td><td>${number(record.participants)}</td><td>${number(record.quantity)}</td><td>${escapeHtml(species)}</td><td><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></td><td>${latest ? formatDate(latest.date) : "—"}</td><td class="record-actions-cell">${actionCell}</td></tr>`;
-  }).join("") : `<tr><td colspan="11" class="empty-cell">No matching activities.</td></tr>`;
+    const monitoringLabel = latest ? formatDate(latest.date) : "Not monitored yet";
+    return `<article class="record-card"><header class="record-card-header"><span class="record-card-id">${escapeHtml(record.activityId)}</span><span class="status-tag">${escapeHtml(latest?.status || "Not Yet Monitored")}</span></header><h3>${escapeHtml(record.activityName)}</h3><p class="record-card-location"><svg aria-hidden="true"><use href="#i-pin"/></svg>${escapeHtml(`${location?.siteName || "Deleted site"}, ${location?.barangay || ""}`)}</p><div class="record-card-meta"><div><small>Planting date</small><strong>${formatDate(record.plantedOn)}</strong></div><div><small>Batch year</small><strong>${record.year}</strong></div><div><small>Participants</small><strong>${number(record.participants)}</strong></div><div><small>Seedlings planted</small><strong>${number(record.quantity)}</strong></div></div><div class="record-card-species"><small>Tree species</small><strong>${escapeHtml(species || "Not specified")}</strong></div><div class="record-card-monitoring"><span>Latest monitoring</span><strong>${monitoringLabel}</strong></div><footer><button type="button" class="button button-outline" data-view-record="${record.id}">View details</button><button type="button" class="button button-quiet" data-edit-record="${record.id}"><svg><use href="#i-edit"/></svg> Edit</button></footer></article>`;
+  }).join("") : `<div class="record-card-empty">No planting activities match this search.</div>`;
 }
 
 function yearSummary(records = activeRecords()) {
@@ -544,8 +537,11 @@ function yearSummary(records = activeRecords()) {
 function renderBatches() {
   const rows = yearSummary();
   const totals = rows.reduce((sum, row) => ({ planted: sum.planted + row.planted, living: sum.living + row.living, dead: sum.dead + row.dead }), { planted: 0, living: 0, dead: 0 });
-  $("#batchKpis").innerHTML = `<article class="kpi-card"><div class="kpi-top"><span>Year batches</span><span class="kpi-icon icon-light"><svg><use href="#i-calendar"/></svg></span></div><strong>${rows.length}</strong><div class="kpi-foot">Planting years represented</div></article><article class="kpi-card"><div class="kpi-top"><span>Trees planted</span><span class="kpi-icon icon-light"><svg><use href="#i-leaf"/></svg></span></div><strong>${number(totals.planted)}</strong><div class="kpi-foot">Across all year batches</div></article><article class="kpi-card"><div class="kpi-top"><span>Living trees</span><span class="kpi-icon icon-light"><svg><use href="#i-sprout"/></svg></span></div><strong>${number(totals.living)}</strong><div class="kpi-foot">${totals.planted ? (totals.living / totals.planted * 100).toFixed(1) : "0.0"}% program survival</div></article>`;
-  $("#batchRows").innerHTML = rows.map(row => `<tr><td><strong>${row.year}</strong></td><td>${row.entries}</td><td>${number(row.planted)}</td><td>${number(row.living)}</td><td>${number(row.dead)}</td><td>${number(row.replaced)}</td><td>${row.planted ? (row.living / row.planted * 100).toFixed(1) : "0.0"}%</td></tr>`).join("");
+  $("#batchKpis").innerHTML = `<article class="kpi-card"><div class="kpi-top"><span>Planting years</span><span class="kpi-icon icon-light"><svg><use href="#i-calendar"/></svg></span></div><strong>${rows.length}</strong><div class="kpi-foot">Years represented in the register</div></article><article class="kpi-card"><div class="kpi-top"><span>Trees planted</span><span class="kpi-icon icon-light"><svg><use href="#i-leaf"/></svg></span></div><strong>${number(totals.planted)}</strong><div class="kpi-foot">Across all planting years</div></article><article class="kpi-card"><div class="kpi-top"><span>Currently living</span><span class="kpi-icon icon-light"><svg><use href="#i-sprout"/></svg></span></div><strong>${number(totals.living)}</strong><div class="kpi-foot">${totals.planted ? (totals.living / totals.planted * 100).toFixed(1) : "0.0"}% overall survival</div></article>`;
+  $("#batchYearCards").innerHTML = rows.length ? rows.map(row => {
+    const survivalRate = row.planted ? row.living / row.planted * 100 : 0;
+    return `<article class="batch-year-card"><header><div><span class="batch-year-label">PLANTING BATCH</span><h3>${row.year}</h3></div><span class="batch-activity-count">${row.entries} ${row.entries === 1 ? "activity" : "activities"}</span></header><div class="batch-year-metrics"><div><small>Planted</small><strong>${number(row.planted)}</strong></div><div><small>Alive</small><strong>${number(row.living)}</strong></div><div><small>Dead</small><strong>${number(row.dead)}</strong></div><div><small>Replaced</small><strong>${number(row.replaced)}</strong></div></div><div class="batch-survival"><div><span>Survival rate</span><strong>${survivalRate.toFixed(1)}%</strong></div><div class="batch-survival-track" role="progressbar" aria-label="${row.year} batch survival rate" aria-valuemin="0" aria-valuemax="100" aria-valuenow="${survivalRate.toFixed(1)}"><i style="width:${survivalRate.toFixed(1)}%"></i></div></div></article>`;
+  }).join("") : `<p class="batch-year-empty">No planting batches are available yet.</p>`;
 }
 
 function renderLocations() {
@@ -773,7 +769,7 @@ function renderSpecies() {
       ? `<div class="row-actions"><button class="mini-button" title="Edit species" aria-label="Edit species" data-edit-species="${item.id}"><svg><use href="#i-edit"/></svg></button><button class="mini-button danger" title="Delete species" aria-label="Delete species" data-delete-species="${item.id}"><svg><use href="#i-trash"/></svg></button></div>`
       : "";
     const profile = speciesProfiles[item.name];
-    const image = item.primaryPhoto || profile?.image;
+    const image = item.photoDataUrl || profile?.image;
     return `<article class="species-card">${image
       ? `<div class="species-card-image"><img src="${escapeHtml(image)}" alt="${escapeHtml(item.name)} tree" loading="lazy"></div>`
       : `<div class="species-card-image species-card-image-empty"><svg aria-hidden="true"><use href="#i-tree"/></svg><span>Photo not added</span></div>`}<div class="species-card-top"><span class="species-icon"><svg><use href="#i-tree"/></svg></span>${adminActions}</div><h2>${escapeHtml(item.name)}</h2><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "No description provided.")}</p><div class="species-meta"><span>In planting records</span><strong>${number(planted)} trees</strong></div><button class="button button-outline species-profile-button" type="button" data-view-species="${item.id}">View information profile</button></article>`;
@@ -785,7 +781,7 @@ function updateSeedlingSpeciesPreviews() {
     const species = speciesById($('[name="seedlingSpecies"]', row).value);
     const preview = $(".seedling-species-preview", row);
     const profile = species && speciesProfiles[species.name];
-    const imageSource = species?.primaryPhoto || profile?.image;
+    const imageSource = species?.photoDataUrl || profile?.image;
     const image = imageSource
       ? `<img src="${escapeHtml(imageSource)}" alt="${escapeHtml(species.name)} tree" loading="lazy">`
       : "";
@@ -1373,10 +1369,21 @@ function openModal(kind, item = null) {
   renderModal(kind, item);
 }
 
-function openMonitoringHistory(record) {
+async function openActivityDetails(record) {
+  if (!record) return;
+  try {
+    const details = await apiRequest(`/api/planting-activities/${record.id}`);
+    openModal("activity", details);
+  } catch (error) {
+    console.error("Unable to load planting activity details.", error);
+    showToast(`Unable to load monitoring history: ${error.message}`, true);
+  }
+}
+
+async function openMonitoringHistory(record) {
   if (!record) return;
   setPage("monitoring");
-  openModal("activity", record);
+  await openActivityDetails(record);
   $("#modalEyebrow").textContent = "MONITORING HISTORY";
   $("#modalTitle").textContent = `${record.activityId} · Monitoring history`;
   requestAnimationFrame(() => {
@@ -1410,6 +1417,8 @@ function renderModal(kind, item = null, directory = null) {
   revokeModalPreviewUrls();
   state.modal = { kind, item, previewUrls: [], removedDetailPhotos: [] };
   $(".modal").classList.toggle("activity-details-modal", kind === "activity");
+  $(".modal").classList.toggle("record-modal", kind === "record");
+  $(".modal").classList.toggle("photo-editor-modal", ["species", "monitoring"].includes(kind));
   $(".modal-footer").hidden = ["activity", "speciesInfo"].includes(kind);
   const fields = $("#modalFields");
   if (kind === "record") {
@@ -1432,8 +1441,8 @@ function renderModal(kind, item = null, directory = null) {
       : "";
     const monitoringCards = history.map(row => {
       const rate = record.quantity ? row.surviving / record.quantity * 100 : 0;
-      const photo = row.photo
-        ? `<a href="${escapeHtml(row.photo)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(row.photo)}" alt="Monitoring photo from ${formatDate(row.date)}" loading="lazy"><span>Open full-size photo ↗</span></a>`
+      const photo = row.photoDataUrl
+        ? `<a href="${escapeHtml(row.photoDataUrl)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(row.photoDataUrl)}" alt="Monitoring photo from ${formatDate(row.date)}" loading="lazy"><span>Open full-size photo ↗</span></a>`
         : `<div class="monitoring-history-no-photo">No field photo was added for this update.</div>`;
       return `<article class="monitoring-history-card"><header class="monitoring-history-card-heading"><div><small>MONITORING UPDATE</small><h4>${formatDate(row.date)}</h4><span>Monitoring year · ${monitoringYear(row)}</span></div><span class="status-tag">${escapeHtml(row.status)}</span></header><div class="monitoring-history-metrics"><div><small>Alive</small><strong>${number(row.surviving)}</strong></div><div><small>Dead</small><strong>${number(row.dead)}</strong></div><div><small>Replaced this visit</small><strong>${number(row.replaced ?? record.replaced ?? 0)}</strong></div><div><small>Survival rate</small><strong>${rate.toFixed(1)}%</strong></div></div><div class="monitoring-history-content"><div class="monitoring-history-remarks"><small>FIELD REMARKS</small><p>${escapeHtml(row.remarks || "No field remarks were added.")}</p></div><figure class="monitoring-history-photo"><small>FIELD PHOTO</small>${photo}</figure></div></article>`;
     }).join("");
@@ -1441,7 +1450,7 @@ function renderModal(kind, item = null, directory = null) {
   } else if (kind === "monitoring") {
     $("#modalTitle").textContent = "Add tree monitoring record";
     $("#modalEyebrow").textContent = "REAL-TIME SURVIVAL MONITORING";
-    fields.innerHTML = field("Search planting activities", "activitySearch", "search", "", { required: false, wide: true, placeholder: "Activity ID, location, name, year, or planting date" }) + field("Select exact activity", "recordId", "select", item?.id || state.records[0]?.id, { choices: state.records.map(record => ({ value: record.id, label: `${record.activityId} · ${record.activityName || locationById(record.locationId)?.siteName || "Planting activity"}` })) }) + `<div class="monitoring-selection field-wide" id="monitoringSelection"></div>` + field("Exact monitoring date", "monitoringDate", "date", "") + field("Monitoring year", "monitoringYear", "number", "", { min: 1900, max: 2200, step: "1" }) + `<h3 class="field-wide status-update-heading">Tree Status Update (Alive / Dead / Replaced)</h3>` + field("Alive trees", "surviving", "number", "", { min: 0, step: "1" }) + field("Dead trees", "dead", "number", "", { min: 0, step: "1" }) + field("Replaced during this visit", "replaced", "number", "", { min: 0, step: "1" }) + field("Monitoring status", "status", "select", "Monitored", { choices: ["Not Yet Monitored", "Pending Monitoring", "Monitored", "Needs Follow-up"].map(status => ({ value: status, label: status })) }) + `<p class="survival-preview field-wide" id="survivalPreview">Survival rate: 0.0%</p>` + field("Remarks / observations", "remarks", "textarea", "", { required: false, wide: true });
+    fields.innerHTML = field("Search planting activities", "activitySearch", "search", "", { required: false, wide: true, placeholder: "Activity ID, location, name, year, or planting date" }) + field("Select exact activity", "recordId", "select", item?.id || state.records[0]?.id, { choices: state.records.map(record => ({ value: record.id, label: `${record.activityId} · ${record.activityName || locationById(record.locationId)?.siteName || "Planting activity"}` })) }) + `<div class="monitoring-selection field-wide" id="monitoringSelection"></div>` + field("Exact monitoring date", "monitoringDate", "date", "") + field("Monitoring year", "monitoringYear", "number", "", { min: 1900, max: 2200, step: "1" }) + `<h3 class="field-wide status-update-heading">Tree Status Update (Alive / Dead / Replaced)</h3>` + field("Alive trees", "surviving", "number", "", { min: 0, step: "1" }) + field("Dead trees", "dead", "number", "", { min: 0, step: "1" }) + field("Replaced during this visit", "replaced", "number", "", { min: 0, step: "1" }) + field("Monitoring status", "status", "select", "Monitored", { choices: ["Not Yet Monitored", "Pending Monitoring", "Monitored", "Needs Follow-up"].map(status => ({ value: status, label: status })) }) + imageUploadField("Monitoring update photo", "monitoringPhoto", { help: "Add a clear field photo showing the site or tree condition. JPEG, PNG, WebP, or GIF; up to 5 MB." }) + `<p class="survival-preview field-wide" id="survivalPreview">Survival rate: 0.0%</p>` + field("Remarks / observations", "remarks", "textarea", "", { required: false, wide: true });
   } else if (kind === "location") {
     $("#modalTitle").textContent = item ? "Edit planting location" : "Add planting location";
     $("#modalEyebrow").textContent = "FIELD SITES";
@@ -1450,7 +1459,7 @@ function renderModal(kind, item = null, directory = null) {
   } else if (kind === "species") {
     $("#modalTitle").textContent = item ? "Edit tree species" : "Add tree species";
     $("#modalEyebrow").textContent = "SPECIES CATALOG";
-    fields.innerHTML = field("Common name", "name", "text", item?.name || "") + field("Scientific name", "scientificName", "text", item?.scientificName || "", { required: false }) + field("Description", "description", "textarea", item?.description || "", { required: false, wide: true });
+    fields.innerHTML = field("Common name", "name", "text", item?.name || "") + field("Scientific name", "scientificName", "text", item?.scientificName || "", { required: false }) + field("Description", "description", "textarea", item?.description || "", { required: false, wide: true }) + imageUploadField("Tree photo", "speciesPhoto", { files: item?.photoDataUrl ? [item.photoDataUrl] : [], alt: item?.name || "Tree species", currentPhoto: item?.photoDataUrl, clearName: "clearSpeciesPhoto", help: "Choose a clear, full-tree photo. JPEG, PNG, WebP, or GIF; up to 5 MB. The complete image will be shown without cropping." });
   } else if (kind === "speciesInfo") {
     const profile = speciesProfiles[item.name] || {
       characteristics: item.description || "Species profile information has not been verified yet.",
@@ -1479,14 +1488,11 @@ function renderModal(kind, item = null, directory = null) {
     ];
     $("#modalTitle").textContent = `${item.name} information profile`;
     $("#modalEyebrow").textContent = "TREE SPECIES INFORMATION";
-    const primaryImage = item.primaryPhoto || profile.image;
+    const primaryImage = item.photoDataUrl || profile.image;
     const image = primaryImage
-      ? `<img src="${escapeHtml(primaryImage)}" alt="${escapeHtml(item.name)} tree" loading="lazy">${!item.primaryPhoto && profile.imageSource ? `<a href="${escapeHtml(profile.imageSource)}" target="_blank" rel="noopener noreferrer">Image source &amp; license</a>` : ""}`
+      ? `<img src="${escapeHtml(primaryImage)}" alt="${escapeHtml(item.name)} tree" loading="lazy">${!item.photoDataUrl && profile.imageSource ? `<a href="${escapeHtml(profile.imageSource)}" target="_blank" rel="noopener noreferrer">Image source &amp; license</a>` : ""}`
       : `<svg aria-hidden="true"><use href="#i-tree"/></svg><span>Species illustration · photo not supplied</span>`;
-    const detailPhotos = (item.detailPhotos || []).length
-      ? `<section class="species-detail-gallery field-wide"><h4>Seedling, leaf, fruit &amp; growth-stage photos</h4><div class="species-detail-photos">${item.detailPhotos.map((photo, index) => `<a href="${escapeHtml(photo)}" target="_blank" rel="noopener noreferrer"><img src="${escapeHtml(photo)}" alt="${escapeHtml(item.name)} detail photo ${index + 1}" loading="lazy"></a>`).join("")}</div></section>`
-      : "";
-    fields.innerHTML = `<div class="species-profile field-wide"><div class="species-profile-illustration">${image}</div><div class="species-profile-heading"><h3>${escapeHtml(item.name)}</h3><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "Description pending verified reference.")}</p></div>${detailPhotos}${details.map(([title, detail]) => `<section><h4>${escapeHtml(title)}</h4><p>${escapeHtml(detail)}</p></section>`).join("")}<p class="species-profile-note">Growth, maturity, and lifespan estimates are not available in the linked overview and are not invented here. Confirm planting and harvesting decisions with CCIS or a qualified forestry office.</p>${(profile.sources || []).map(source => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a>`).join("")}</div>`;
+    fields.innerHTML = `<div class="species-profile field-wide"><div class="species-profile-illustration">${image}</div><div class="species-profile-heading"><h3>${escapeHtml(item.name)}</h3><em>${escapeHtml(item.scientificName || "Scientific name not added")}</em><p>${escapeHtml(item.description || "Description pending verified reference.")}</p></div>${details.map(([title, detail]) => `<section><h4>${escapeHtml(title)}</h4><p>${escapeHtml(detail)}</p></section>`).join("")}<p class="species-profile-note">Growth, maturity, and lifespan estimates are not available in the linked overview and are not invented here. Confirm planting and harvesting decisions with CCIS or a qualified forestry office.</p>${(profile.sources || []).map(source => `<a href="${escapeHtml(source.url)}" target="_blank" rel="noopener noreferrer">${escapeHtml(source.label)}</a>`).join("")}</div>`;
   }
   $("#modalBackdrop").hidden = false;
   if (kind === "location") initializeLocationPicker(item);
@@ -1521,7 +1527,25 @@ async function saveModal(event) {
   });
   $$("#modalFields [aria-invalid='true']").forEach(control => control.setAttribute("aria-invalid", "false"));
   const { kind, item } = modal;
+  const photoSubmitButton = $('#modalForm button[type="submit"]');
+  let speciesPhotoDataUrl;
+  let monitoringPhotoDataUrl;
+  photoSubmitButton.disabled = true;
+  try {
+    if (kind === "species") speciesPhotoDataUrl = await selectedImageData(form, "speciesPhoto");
+    if (kind === "monitoring") monitoringPhotoDataUrl = await selectedImageData(form, "monitoringPhoto");
+  } catch (error) {
+    showFieldError(error.fieldName || (kind === "species" ? "speciesPhoto" : "monitoringPhoto"), error.message);
+    return;
+  } finally {
+    photoSubmitButton.disabled = false;
+  }
+  if (state.modal !== modal) return;
   const value = formValues(form);
+  const clearSpeciesPhoto = value.clearSpeciesPhoto === "on";
+  delete value.speciesPhoto;
+  delete value.monitoringPhoto;
+  delete value.clearSpeciesPhoto;
   if (kind === "record") {
     const seedlingError = $("#seedlingEntryError");
     const seedlingRows = $$(".seedling-entry", $("#modalFields")).map(row => ({
@@ -1643,7 +1667,9 @@ async function saveModal(event) {
       const request = {
         name: value.name,
         scientificName: value.scientificName || null,
-        description: value.description || null
+        description: value.description || null,
+        photoDataUrl: speciesPhotoDataUrl || null,
+        clearPhoto: !speciesPhotoDataUrl && clearSpeciesPhoto
       };
       await apiRequest(item ? `/api/tree-species/${item.id}` : "/api/tree-species", {
         method: item ? "PUT" : "POST",
@@ -1660,7 +1686,8 @@ async function saveModal(event) {
           dead: value.dead,
           replaced: value.replaced,
           status: value.status,
-          remarks: value.remarks || null
+          remarks: value.remarks || null,
+          photoDataUrl: monitoringPhotoDataUrl || null
         })
       });
     }
@@ -1918,10 +1945,10 @@ function bindEvents() {
     if (data.editSpecies) openModal("species", state.species.find(item => item.id === Number(data.editSpecies)));
     if (data.deleteSpecies) deleteItem("species", data.deleteSpecies);
     if (data.viewSpecies) openModal("speciesInfo", state.species.find(item => item.id === Number(data.viewSpecies)));
-    if (data.viewRecord && state.currentUser?.role === "Administrator") openModal("activity", state.records.find(item => item.id === Number(data.viewRecord)));
+    if (data.viewRecord && state.currentUser?.role === "Administrator") await openActivityDetails(state.records.find(item => item.id === Number(data.viewRecord)));
     if (data.monitorRecord && state.currentUser?.role === "Administrator") openModal("monitoring", state.records.find(item => item.id === Number(data.monitorRecord)));
     if (data.viewMonitoringHistory && state.currentUser?.role === "Administrator") {
-      openMonitoringHistory(state.records.find(item => item.id === Number(data.viewMonitoringHistory)));
+      await openMonitoringHistory(state.records.find(item => item.id === Number(data.viewMonitoringHistory)));
     }
     if (data.export === "PDF") exportReportPdf();
     if (data.export === "CSV") exportReportCsv();

@@ -22,6 +22,7 @@ public sealed class GreenByteDbContext(DbContextOptions<GreenByteDbContext> opti
             entity.Property(item => item.Name).HasMaxLength(120).IsRequired();
             entity.Property(item => item.ScientificName).HasMaxLength(180);
             entity.Property(item => item.Description).HasMaxLength(2000);
+            entity.Property(item => item.PhotoDataUrl).HasColumnType("nvarchar(max)");
             entity.HasIndex(item => item.Name).IsUnique();
         });
 
@@ -71,6 +72,7 @@ public sealed class GreenByteDbContext(DbContextOptions<GreenByteDbContext> opti
         {
             entity.Property(item => item.Status).HasMaxLength(40).IsRequired();
             entity.Property(item => item.Remarks).HasMaxLength(4000);
+            entity.Property(item => item.PhotoDataUrl).HasColumnType("nvarchar(max)");
             entity.HasIndex(item => new { item.PlantingActivityId, item.Date }).IsUnique();
             entity.HasOne(item => item.PlantingActivity)
                 .WithMany(item => item.MonitoringHistory)

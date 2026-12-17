@@ -15,7 +15,7 @@ public sealed class PlantingActivityService(GreenByteDbContext db) : IPlantingAc
             .ThenBy(item => item.ActivityId)
             .ToListAsync(cancellationToken);
 
-        return activities.Select(ToResponse).ToArray();
+        return activities.Select(activity => ToResponse(activity, includeMonitoringPhotos: false)).ToArray();
     }
 
     public async Task<PlantingActivityResponse> GetByIdAsync(int id, CancellationToken cancellationToken)
@@ -148,7 +148,9 @@ public sealed class PlantingActivityService(GreenByteDbContext db) : IPlantingAc
         await db.SaveChangesAsync(cancellationToken);
     }
 
-    internal static PlantingActivityResponse ToResponse(PlantingActivity activity)
+    internal static PlantingActivityResponse ToResponse(
+        PlantingActivity activity,
+        bool includeMonitoringPhotos = true)
     {
         var seedlings = activity.Seedlings
             .OrderBy(item => item.TreeSpecies.Name)
@@ -170,7 +172,8 @@ public sealed class PlantingActivityService(GreenByteDbContext db) : IPlantingAc
                 item.Dead,
                 item.Replaced,
                 item.Status,
-                item.Remarks))
+                item.Remarks,
+                includeMonitoringPhotos ? item.PhotoDataUrl : null))
             .ToArray();
         var latest = activity.MonitoringHistory.MaxBy(item => item.Date);
 
